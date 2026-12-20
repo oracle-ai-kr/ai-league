@@ -1,0 +1,14 @@
+import {json} from "./http.js";
+import {requireRole} from "./auth.js";
+import {submit} from "./submit.js";
+import {publicSummary} from "./public.js";
+import {organizerView} from "./organizer.js";
+import {declareStrategy} from "./strategy.js";
+export async function route(req,env){
+ const u=new URL(req.url);
+ if(u.pathname==="/api/public/summary") return publicSummary(env);
+ if(u.pathname==="/api/submit"&&req.method==="POST"){const a=await requireRole(req,env,"participant"); if(a.error) return a.error; return submit(req,env,a);}
+ if(u.pathname==="/api/strategy-declaration"&&req.method==="POST"){const a=await requireRole(req,env,"participant"); if(a.error) return a.error; return declareStrategy(req,env,a);}
+  if(u.pathname==="/api/organizer"){const a=await requireRole(req,env,"organizer"); if(a.error) return a.error; return organizerView(env);}
+ return json({error:"not_found"},404,env);
+}
