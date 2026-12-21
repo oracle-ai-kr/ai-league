@@ -11,20 +11,28 @@ export async function submit(req,env,who){
  if(!roundRow){
   await audit(env,who.id,"submission_rejected",{errs:["열린 회차 없음"]});
   return json({ok:false,errs:["열린 회차 없음"]},409,env);}
- if(roundRow.submit_deadline&&new Date().toISOString()>roundRow.submit_deadline){
+ /* 마감은 시간대 붙은 값만 받는다(UTC Z 또는 +09:00 꼴).
+    시간대 없는 값은 워커(UTC)에서 한국 시각과 어긋나므로 거절한다. */
+ const rawDeadline=String(roundRow.submit_deadline||"").trim();
+ const hasZone=/(Z|[+-]\d{2}:?\d{2})$/i.test(rawDeadline);
+ const deadline=hasZone?Date.parse(rawDeadline):NaN;
+ if(!Number.isFinite(deadline)){
+  await audit(env,who.id,"submission_rejected",{round:roundRow.round,errs:["마감 시각 설정 오류"]});
+  return json({ok:false,errs:["마감 시각 설정 오류"]},409,env);}
+ if(Date.now()>deadline){
   await audit(env,who.id,"submission_rejected",{round:roundRow.round,errs:["마감 지남"]});
   return json({ok:false,errs:["마감 지남"]},409,env);}
  const uni=await env.DB.prepare("SELECT ticker, blocked FROM universe_tickers").all();
  const universe=new Set(), blocked=new Set();
  for(const t of uni.results||[]){universe.add(t.ticker); if(t.blocked) blocked.add(t.ticker);}
+ /* 직전 회차 하나(MAX(round) < 현재)의 최종 제출만 이전 보유로 본다.
+    체결 파이프라인이 생기면 holdings 표 기준으로 바꾼다. */
  const prev=await env.DB.prepare(
-  "SELECT si.ticker, si.weight FROM submission_items si JOIN submissions s ON s.id = si.submission_id WHERE s.participant = ? AND s.is_final = 1 AND s.round < ? ORDER BY s.round DESC")
-  .bind(who.id,roundRow.round).all();
+  "SELECT si.ticker, si.weight FROM submission_items si JOIN submissions s ON s.id = si.submission_id WHERE s.participant = ? AND s.is_final = 1 AND s.round = (SELECT MAX(round) FROM submissions WHERE participant = ? AND is_final = 1 AND round < ?)")
+  .bind(who.id,who.id,roundRow.round).all();
  const prevHoldings=new Set(), prevWeights=new Map();
- let seenRound=null;
  for(const row of prev.results||[]){
-  if(seenRound===null) seenRound=true;
-  if(!prevWeights.has(row.ticker)){prevHoldings.add(row.ticker); prevWeights.set(row.ticker,row.weight);}
+  prevHoldings.add(row.ticker); prevWeights.set(row.ticker,row.weight);
  }
  const errs=validateSubmission(body,{round:roundRow.round,universe,blocked,prevHoldings,prevWeights});
  if(errs.length){
@@ -32,7 +40,7 @@ export async function submit(req,env,who){
   return json({ok:false,errs},422,env);}
  const receipt=crypto.randomUUID();
  const hash=await sha256Hex(JSON.stringify(body));
- const stmts=[
+ await env.DB.batch([
   env.DB.prepare("UPDATE submissions SET is_final = 0 WHERE participant = ? AND round = ? AND is_final = 1")
    .bind(who.id,roundRow.round),
   env.DB.prepare("INSERT INTO submissions (id, round, participant, cash, content_hash) VALUES (?, ?, ?, ?, ?)")
@@ -43,7 +51,6 @@ export async function submit(req,env,who){
          i.entry_type??null,i.exit_plan??null,i.weight_reason??null)),
   env.DB.prepare("INSERT INTO audit_logs (actor, action, detail) VALUES (?, ?, ?)")
    .bind(who.id,"submission_accepted",JSON.stringify({round:roundRow.round,receipt})),
- ];
- await env.DB.batch(stmts);
+ ]);
  return json({ok:true,receipt,round:roundRow.round,participant:who.id,at:new Date().toISOString()},200,env);
 }
