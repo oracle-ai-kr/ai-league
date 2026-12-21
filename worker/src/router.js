@@ -4,11 +4,13 @@ import {submit} from "./submit.js";
 import {publicSummary} from "./public.js";
 import {organizerView} from "./organizer.js";
 import {declareStrategy} from "./strategy.js";
+import {krDailyTest} from "./kr-daily-test.js"; /* 시험용 */
 export async function route(req,env){
  try{
   if(req.method==="OPTIONS") return new Response(null,{status:204,headers:corsHeaders(env)});
   const u=new URL(req.url);
   if(u.pathname==="/api/public/summary") return await publicSummary(env);
+  if(u.pathname==="/api/test/kr-daily"&&req.method==="GET") return await krDailyTest(env); /* 시험용 */
   if(u.pathname==="/api/submit"&&req.method==="POST"){
    const a=await requireRole(req,env,"participant");
    if(a.error) return a.error;
