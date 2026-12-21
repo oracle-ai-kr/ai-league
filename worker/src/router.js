@@ -8,10 +8,19 @@ export async function route(req,env){
  try{
   if(req.method==="OPTIONS") return new Response(null,{status:204,headers:corsHeaders(env)});
   const u=new URL(req.url);
-  if(u.pathname==="/api/public/summary") return publicSummary(env);
-  if(u.pathname==="/api/submit"&&req.method==="POST"){const a=await requireRole(req,env,"participant"); if(a.error) return a.error; return submit(req,env,a);}
-  if(u.pathname==="/api/strategy-declaration"&&req.method==="POST"){const a=await requireRole(req,env,"participant"); if(a.error) return a.error; return declareStrategy(req,env,a);}
-  if(u.pathname==="/api/organizer"){const a=await requireRole(req,env,"organizer"); if(a.error) return a.error; return organizerView(env);}
+  if(u.pathname==="/api/public/summary") return await publicSummary(env);
+  if(u.pathname==="/api/submit"&&req.method==="POST"){
+   const a=await requireRole(req,env,"participant");
+   if(a.error) return a.error;
+   return await submit(req,env,a);}
+  if(u.pathname==="/api/strategy-declaration"&&req.method==="POST"){
+   const a=await requireRole(req,env,"participant");
+   if(a.error) return a.error;
+   return await declareStrategy(req,env,a);}
+  if(u.pathname==="/api/organizer"){
+   const a=await requireRole(req,env,"organizer");
+   if(a.error) return a.error;
+   return await organizerView(env);}
   return json({error:"not_found"},404,env);
  }catch(e){
   console.error(e);
