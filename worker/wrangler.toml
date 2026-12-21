@@ -2,11 +2,11 @@ name = "ai-league-api"
 main = "src/index.js"
 compatibility_date = "2026-12-20"
 
-# D1 만든 뒤 이름과 id를 적는다(id는 비밀값 아님). KV는 쓰지 않는다.
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "ai-league"
-# database_id = ""
+# KV는 쓰지 않는다.
+[[d1_databases]]
+binding = "DB"
+database_name = "ai-league"
+database_id = "3cfc1948-1407-485f-97d0-2101308b0886"
 
 # 비밀값은 대시보드에서: KEY_HASHES, 공공데이터포털 API 키(준비 중)
 [vars]
