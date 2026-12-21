@@ -57,7 +57,7 @@ export function runConditional(order,bars,heldQty=0){
  return events.length?events:null;
 }
 
-export function limitBuyAmount(weight,prevEquity,cash){ return Math.min(weight/100*prevEquity,cash); } // 비중은 % 단위(합계 100)
+export function limitBuyAmount(weight,prevEquity,cash){ return Math.min(weight/100*prevEquity,cash); }
 export function applySlippage(price,side,s){ return side==="buy"?price*(1+s):price*(1-s); }
 
 export function entryPosition(candles,fill){
