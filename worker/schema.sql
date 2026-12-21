@@ -1,4 +1,4 @@
--- ai-league D1 schema. Dashboard Console에 통째로 붙여 넣어 실행한다.
+/* ai-league D1 schema. Dashboard Console에 통째로 붙여 넣어 실행한다. 콘솔 입력칸이 한 줄이라 줄바꿈이 사라져도 이 주석이 뒤를 먹지 않게 블록 주석으로 씀. */
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS rounds (
