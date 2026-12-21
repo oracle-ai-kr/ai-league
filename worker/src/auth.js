@@ -7,7 +7,7 @@ async function sha256(s){const b=await crypto.subtle.digest("SHA-256",new TextEn
 export async function requireRole(req,env,role){
  const key=req.headers.get("x-league-key")||"";
  if(!key) return {error:json({error:"key_required"},401,env)};
- const table=JSON.parse(env.KEY_HASHES||"{}");
+ let table={}; try{table=JSON.parse(env.KEY_HASHES||"{}")}catch{table={}}
  const who=table[await sha256(key)];
  if(!who||who.role!==role) return {error:json({error:"forbidden"},403,env)};
  return who;
