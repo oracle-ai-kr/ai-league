@@ -1,5 +1,5 @@
 // 회차·마감·신규 여부는 서버가 정한다. 클라이언트 body 값을 믿지 않는다.
-// ctx: {round, universe:Set(451개 명단), blocked:Set, prevHoldings:Set}
+// ctx: {round, universe:Set(451개 명단), blocked:Set, prevHoldings:Set, prevWeights:Map}
 export function validateSubmission(s,ctx){
  const errs=[]; const items=Array.isArray(s?.items)?s.items:null;
  if(!items) return ["items 필요"];
@@ -13,6 +13,11 @@ export function validateSubmission(s,ctx){
   if(!Number.isFinite(i.weight)||i.weight<=0) errs.push("weight는 0보다 큰 숫자: "+i.ticker);
   else if(i.weight>50) errs.push("종목당 50% 초과: "+i.ticker);
   const isNew=!ctx.prevHoldings.has(i.ticker);
+  const prevW=ctx.prevWeights?.get(i.ticker);
+  if(!isNew&&prevW!==undefined&&Number.isFinite(i.weight)){
+   const diff=Math.abs(i.weight-prevW);
+   if(diff>0.0001&&diff<1) errs.push("최소 변경 1%p: "+i.ticker);
+  }
   if(isNew&&Number.isFinite(i.weight)&&i.weight<3) errs.push("신규 편입 최소 3%: "+i.ticker);
   if(isNew&&ctx.blocked.has(i.ticker)) errs.push("예고·정지 종목 신규 편입 금지: "+i.ticker);
   for(const k of ["limit_buy","stop","target"]){
