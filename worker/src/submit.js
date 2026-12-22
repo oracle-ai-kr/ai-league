@@ -22,7 +22,8 @@ export async function submit(req,env,who){
  if(Date.now()>deadline){
   await audit(env,who.id,"submission_rejected",{round:roundRow.round,errs:["마감 지남"]});
   return json({ok:false,errs:["마감 지남"]},409,env);}
- const uni=await env.DB.prepare("SELECT ticker, blocked FROM universe_tickers").all();
+ /* 국내 리그만 연다. 미국 종목은 명단에 있어도 받지 않는다. */
+ const uni=await env.DB.prepare("SELECT ticker, blocked FROM universe_tickers WHERE market IN ('KOSPI','KOSDAQ')").all();
  const universe=new Set(), blocked=new Set();
  for(const t of uni.results||[]){universe.add(t.ticker); if(t.blocked) blocked.add(t.ticker);}
  /* 직전 회차 하나(MAX(round) < 현재)의 최종 제출만 이전 보유로 본다.
