@@ -10,7 +10,7 @@ export async function route(req,env){
   if(req.method==="OPTIONS") return new Response(null,{status:204,headers:corsHeaders(env)});
   const u=new URL(req.url);
   if(u.pathname==="/api/public/summary") return await publicSummary(env);
-  if(u.pathname==="/api/test/kr-daily"&&req.method==="GET") return await krDailyTest(env); /* 시험용 */
+  if(u.pathname==="/api/test/kr-daily"&&req.method==="GET") return await krDailyTest(env,u.searchParams.get("step")||"a"); /* 시험용 */
   if(u.pathname==="/api/submit"&&req.method==="POST"){
    const a=await requireRole(req,env,"participant");
    if(a.error) return a.error;
