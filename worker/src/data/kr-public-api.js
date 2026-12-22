@@ -1,4 +1,5 @@
-/* 금융위원회 주식시세정보 V3 (공공데이터포털 15094808 · 공공누리 제1유형, 출처표시)
+/* 금융위원회 주식시세정보 V3 (공공데이터포털 15094808)
+   이용 조건은 활용신청 화면의 저작자표시-동일조건변경허락에 맞춘다(출처표시, 가공 데이터도 같은 조건).
    하루 1번 갱신. 기준일 다음 영업일 13시 뒤 공개 → 패킷은 화~목 오후 생성
    인증키는 Cloudflare Secret DATA_GO_KR_KEY 로만 읽는다. 키가 든 주소는 응답·로그에 내보내지 않는다.
    endBasDt 는 '작은'이라 그날을 빼고 준다. beginBasDt 는 그날을 넣어 준다. */
@@ -29,17 +30,20 @@ export function toCandle(x){
   open:num(x.mkp),high:num(x.hipr),low:num(x.lopr),close:num(x.clpr),volume:num(x.trqu),source:KR_SOURCE};
  return c.ticker&&Object.values(c).every(v=>v!==null)?c:null;
 }
-/* begin·end 는 YYYYMMDD. end 를 주면 그 전날까지. */
-export async function fetchKrDaily(env,{ticker,begin,end,rows=100,page=1}){
+/* begin·end·date 는 YYYYMMDD. end 를 주면 그 전날까지. ticker 를 빼면 전 종목, like 는 코드 일부로 찾기. */
+export async function fetchKrDaily(env,{ticker,like,begin,end,date,rows=100,page=1,timeout=15000}){
  const key=String(env.DATA_GO_KR_KEY||"").trim();
  if(!key) return {http:0,code:"NO_SECRET",msg:"DATA_GO_KR_KEY 가 등록되지 않음",total:null,items:[]};
- const q=new URLSearchParams({resultType:"json",numOfRows:String(rows),pageNo:String(page),srtnCd:ticker});
+ const q=new URLSearchParams({resultType:"json",numOfRows:String(rows),pageNo:String(page)});
+ if(ticker) q.set("srtnCd",ticker);
+ if(like) q.set("likeSrtnCd",like);
+ if(date) q.set("basDt",date);
  if(begin) q.set("beginBasDt",begin);
  if(end) q.set("endBasDt",end);
  const hide=s=>[key,encKey(key),encodeURIComponent(key)].reduce((a,k)=>a.split(k).join("(가림)"),String(s));
  for(let i=0;;i++){
   try{
-   const res=await fetch(URL_V3+"?serviceKey="+encKey(key)+"&"+q,{signal:AbortSignal.timeout(15000)});
+   const res=await fetch(URL_V3+"?serviceKey="+encKey(key)+"&"+q,{signal:AbortSignal.timeout(timeout)});
    const p=parseKr(await res.text());
    return {http:res.status,...p,msg:hide(p.msg)};
   }catch(e){
