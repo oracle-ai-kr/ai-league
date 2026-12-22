@@ -9,3 +9,7 @@ database_id = "3cfc1948-1407-485f-97d0-2101308b0886"
 
 [vars]
 ALLOWED_ORIGIN = "https://oracle-ai-kr.github.io"
+
+# 예약 실행(UTC). 5분마다 과거 수집, 평일 04:10~10:40(한국 시간 13:10~19:40) 30분마다 하루치 갱신
+[triggers]
+crons = ["*/5 * * * *", "10,40 4-10 * * mon-fri"]
