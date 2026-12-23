@@ -36,6 +36,11 @@ body.dark .donut i{background:#101c31}
 <section class="card" id="receipts"><h2>접수 현황 <span class="muted">실제 데이터</span></h2>
 <div id="receipt-body" class="muted">불러오는 중...</div>
 <details><summary class="muted">원본 데이터 보기</summary><pre id="receipt-raw" style="white-space:pre-wrap"></pre></details></section>
+<section class="card" id="preview-card"><h2>회차 미리보기 <span class="muted">발표 전 · 주최자만</span></h2>
+<p><input id="preview-round" value="901" style="padding:9px;border:1px solid #cbd5e1;border-radius:9px;width:110px">
+<button id="preview-load">불러오기</button></p>
+<div id="preview-body" class="muted">회차를 넣고 불러오기를 눌러 주세요.</div>
+<details><summary class="muted">원본 데이터 보기</summary><pre id="preview-raw" style="white-space:pre-wrap"></pre></details></section>
 <section class="kpis">
 <div class="card kpi"><small>평균 수익률</small><div class="up">+8.27%</div></div>
 <div class="card kpi"><small>최고 수익률</small><div class="up">+12.64%</div><span class="muted">뮤즈</span></div>
@@ -124,4 +129,24 @@ async function tryOpen(k){
  }catch(e){document.getElementById('gate-msg').textContent='서버에 연결하지 못했습니다.'}}
 document.getElementById('gate-open').onclick=()=>tryOpen(document.getElementById('gate-key').value.trim());
 const savedKey=sessionStorage.getItem("league-key");if(savedKey)tryOpen(savedKey);
+
+async function loadPreview(){const k=sessionStorage.getItem("league-key");
+ const round=document.getElementById('preview-round').value.trim();
+ const box=document.getElementById('preview-body');box.textContent='불러오는 중...';
+ try{const r=await fetch("https://ai-league-api.cheaheechang.workers.dev/api/organizer/results?round="+encodeURIComponent(round),{headers:{"x-league-key":k}});
+  const body=await r.json().catch(()=>null);
+  document.getElementById('preview-raw').textContent=JSON.stringify(body,null,2);
+  if(r.status!==200){box.textContent='불러오지 못했습니다. status '+r.status;return}
+  const list=body.participants||body.results||body.rankings||[];
+  if(!Array.isArray(list)||!list.length){box.textContent='표로 바꿀 참가자 항목을 찾지 못했습니다. 아래 원본 데이터를 확인해 주세요.';return}
+  box.innerHTML=list.map(x=>{
+   const name=x.participant||x.name||x.id||'';
+   const cash=x.cash??x.cash_weight??'';
+   const items=x.items||x.holdings||x.positions||[];
+   const rows=items.map(i=>'<tr><td>'+(i.ticker||i.code||'')+'</td><td>'+(i.name||'')+'</td><td>'+(i.weight??i.target_weight??'')+'</td></tr>').join('');
+   return '<p><b>'+name+'</b>'+(cash!==''?' · 현금 '+cash+'%':'')+'</p>'+
+    (rows?'<table><tr><th>종목코드</th><th>종목명</th><th>비중</th></tr>'+rows+'</table>':'<p class="muted">보유 종목 없음</p>');
+  }).join('');
+ }catch(e){box.textContent='서버에 연결하지 못했습니다.'}}
+document.getElementById('preview-load').onclick=loadPreview;
 </script></body></html>
