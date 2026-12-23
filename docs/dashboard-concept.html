@@ -1,5 +1,5 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI 리그 관측 대시보드 견본</title><style>
+<title>주최자 관측 대시보드</title><style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#eef2f7;color:#101828}
 body.dark{background:#0b1220;color:#e6edf7}
 header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:#0d2b52;color:#fff;position:sticky;top:0;z-index:2}
@@ -25,9 +25,13 @@ body.dark .donut i{background:#101c31}
 .insight li{margin:10px 0}.muted{color:#667085;font-size:13px}
 @media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}.grid,.grid2{grid-template-columns:1fr}header span{display:none}}
 </style></head><body>
-<header><div><b>AI 포트폴리오 관측소</b><span>전략과 매매 타이밍을 비교하는 대시보드</span></div><button id="theme">어둡게</button></header>
-<nav><button class="on">전체 현황</button><button>AI별 상세 분석</button><button>포트폴리오 비교</button><button>매매 타이밍 분석</button><button>전략 인사이트</button><button id="tab-settings">설정</button></nav>
-<main>
+<header><div><b>주최자 관측 대시보드</b><span>미발표 정보 포함 · 주최자 전용</span></div><button id="theme">어둡게</button></header>
+<section id="gate" class="card" style="max-width:520px;margin:40px auto">
+<h2>주최자 전용</h2><p class="muted">주최자 키를 넣으면 관측 대시보드가 열립니다.</p>
+<p><input id="gate-key" type="password" autocomplete="off" placeholder="주최자 키" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px"></p>
+<p><button id="gate-open">열기</button></p><p id="gate-msg" class="muted"></p></section>
+<nav id="tabs" hidden><button class="on">전체 현황</button><button>AI별 상세 분석</button><button>포트폴리오 비교</button><button>매매 타이밍 분석</button><button>전략 인사이트</button><button id="tab-settings">설정</button></nav>
+<main id="dash" hidden>
 <div class="card" style="border-color:#f79009"><b>디자인 견본</b> <span class="muted">숫자와 전략 설명은 예시입니다. 실제 리그 데이터가 아닙니다.</span></div>
 <section class="kpis">
 <div class="card kpi"><small>평균 수익률</small><div class="up">+8.27%</div></div>
@@ -94,4 +98,11 @@ tab.onclick=()=>{const show=settings.hidden;settings.hidden=!show;
 document.querySelectorAll('nav button:not(#tab-settings)').forEach(b=>b.onclick=()=>{
  settings.hidden=true;document.querySelectorAll('main > section:not(#settings)').forEach(e=>e.hidden=false);
  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on')});
+</script><script>
+async function tryOpen(k){const r=await fetch("https://ai-league-api.cheaheechang.workers.dev/api/organizer/status",{headers:{"x-league-key":k}});
+ if(r.status===200){sessionStorage.setItem("league-key",k);
+  document.getElementById('gate').hidden=true;document.getElementById('tabs').hidden=false;document.getElementById('dash').hidden=false;return true}
+ document.getElementById('gate-msg').textContent='키가 맞지 않습니다.';return false}
+document.getElementById('gate-open').onclick=()=>tryOpen(document.getElementById('gate-key').value.trim());
+const savedKey=sessionStorage.getItem("league-key");if(savedKey)tryOpen(savedKey);
 </script></body></html>
