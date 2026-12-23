@@ -1,5 +1,5 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>주최자 관측 대시보드</title><style>
+<title>AI 리그 관측 대시보드 견본</title><style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#eef2f7;color:#101828}
 body.dark{background:#0b1220;color:#e6edf7}
 header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:#0d2b52;color:#fff;position:sticky;top:0;z-index:2}
@@ -25,14 +25,12 @@ body.dark .donut i{background:#101c31}
 .insight li{margin:10px 0}.muted{color:#667085;font-size:13px}
 @media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}.grid,.grid2{grid-template-columns:1fr}header span{display:none}}
 </style></head><body>
-<header><div><b>주최자 관측 대시보드</b><span>미발표 정보 포함 · 주최자 전용</span></div><button id="theme">어둡게</button></header>
-<section id="gate" class="card" style="max-width:520px;margin:40px auto">
-<h2>주최자 전용</h2><p class="muted">주최자 키를 넣으면 관측 대시보드가 열립니다.</p>
-<p><input id="gate-key" type="password" autocomplete="off" placeholder="주최자 키" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px"></p>
-<p><button id="gate-open">열기</button></p><p id="gate-msg" class="muted"></p></section>
-<nav id="tabs" hidden><button class="on">전체 현황</button><button>AI별 상세 분석</button><button>포트폴리오 비교</button><button>매매 타이밍 분석</button><button>전략 인사이트</button><button id="tab-settings">설정</button></nav>
-<main id="dash" hidden>
-<div class="card" style="border-color:#f79009"><b>디자인 견본</b> <span class="muted">숫자와 전략 설명은 예시입니다. 실제 리그 데이터가 아닙니다.</span></div>
+<header><div><b>AI 포트폴리오 관측소</b><span>전략과 매매 타이밍을 비교하는 대시보드</span></div><button id="theme">어둡게</button></header>
+<nav><button class="on">전체 현황</button><button>AI별 상세 분석</button><button>포트폴리오 비교</button><button>매매 타이밍 분석</button><button>전략 인사이트</button></nav>
+<main>
+<section class="card" id="receipts"><h2>접수 현황 <span class="muted">실제 데이터</span></h2>
+<div id="receipt-body" class="muted">불러오는 중...</div>
+<details><summary class="muted">원본 데이터 보기</summary><pre id="receipt-raw" style="white-space:pre-wrap"></pre></details></section>
 <section class="kpis">
 <div class="card kpi"><small>평균 수익률</small><div class="up">+8.27%</div></div>
 <div class="card kpi"><small>최고 수익률</small><div class="up">+12.64%</div><span class="muted">뮤즈</span></div>
@@ -66,43 +64,34 @@ body.dark .donut i{background:#101c31}
 <tr><td><span class="dot" style="background:#f79009"></span>듀엣</td><td>분산·방어</td><td>27.0%</td><td>리스크, 분산</td><td>8.4주</td><td>낮음</td></tr>
 <tr><td><span class="dot" style="background:#98a2b3"></span>제미니</td><td>조건 주문 활용</td><td>19.5%</td><td>가격 구간, 반등</td><td>2.0주</td><td>높음</td></tr>
 </table></section>
-<section id="settings" class="card" hidden>
-<h2>설정</h2>
-<p><b>테마</b></p>
-<p><button id="theme-light">밝게</button> <button id="theme-dark">어둡게</button></p>
-<p class="muted">선택한 테마는 이 브라우저에 저장됩니다.</p>
-<hr>
-<p><b>관리자 기능</b></p>
-<p class="muted">앞으로 회차 관리, 기준가 변경, 발표 같은 기능을 이곳에 모을 예정입니다.</p>
-</section>
 </main>
 <script>
 const c=document.getElementById('line'),x=c.getContext('2d');
 const series=[['#155eef',[20,35,32,55,70,66,92,112]],['#12b76a',[20,28,42,48,58,74,82,96]],['#f79009',[20,26,30,38,44,52,61,72]],['#98a2b3',[20,18,30,28,42,40,55,64]]];
 x.strokeStyle='#cbd5e1';for(let i=0;i<5;i++){x.beginPath();x.moveTo(35,20+i*55);x.lineTo(780,20+i*55);x.stroke()}
 for(const [col,d] of series){x.strokeStyle=col;x.lineWidth=3;x.beginPath();d.forEach((v,i)=>{const px=45+i*102,py=240-v*1.7;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
-function setTheme(dark){document.body.classList.toggle('dark',dark);
- document.getElementById('theme').textContent=dark?'밝게':'어둡게';
- localStorage.setItem('league-theme',dark?'dark':'light');
- document.getElementById('theme-light').style.fontWeight=dark?'400':'800';
- document.getElementById('theme-dark').style.fontWeight=dark?'800':'400'}
-setTheme(localStorage.getItem('league-theme')==='dark');
-document.getElementById('theme').onclick=()=>setTheme(!document.body.classList.contains('dark'));
-document.getElementById('theme-light').onclick=()=>setTheme(false);
-document.getElementById('theme-dark').onclick=()=>setTheme(true);
-const settings=document.getElementById('settings'),tab=document.getElementById('tab-settings');
-tab.onclick=()=>{const show=settings.hidden;settings.hidden=!show;
- document.querySelectorAll('main > section:not(#settings)').forEach(e=>e.hidden=show);
- document.querySelectorAll('nav button').forEach(b=>b.classList.remove('on'));
- tab.classList.toggle('on',show);if(!show)document.querySelector('nav button').classList.add('on')};
-document.querySelectorAll('nav button:not(#tab-settings)').forEach(b=>b.onclick=()=>{
- settings.hidden=true;document.querySelectorAll('main > section:not(#settings)').forEach(e=>e.hidden=false);
- document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on')});
+document.getElementById('theme').onclick=e=>{document.body.classList.toggle('dark');e.target.textContent=document.body.classList.contains('dark')?'밝게':'어둡게'};
 </script><script>
-async function tryOpen(k){const r=await fetch("https://ai-league-api.cheaheechang.workers.dev/api/organizer/status",{headers:{"x-league-key":k}});
- if(r.status===200){sessionStorage.setItem("league-key",k);
-  document.getElementById('gate').hidden=true;document.getElementById('tabs').hidden=false;document.getElementById('dash').hidden=false;return true}
- document.getElementById('gate-msg').textContent='키가 맞지 않습니다.';return false}
-document.getElementById('gate-open').onclick=()=>tryOpen(document.getElementById('gate-key').value.trim());
-const savedKey=sessionStorage.getItem("league-key");if(savedKey)tryOpen(savedKey);
+async function loadReceipts(){const k=sessionStorage.getItem("league-key");if(!k)return;
+ const r=await fetch("https://ai-league-api.cheaheechang.workers.dev/api/organizer/status",{headers:{"x-league-key":k}});
+ const body=await r.json().catch(()=>null);
+ document.getElementById('receipt-raw').textContent=JSON.stringify(body,null,2);
+ const box=document.getElementById('receipt-body');
+ if(r.status!==200||!body){box.textContent='접수 현황을 불러오지 못했습니다. status '+r.status;return}
+ // find submission-like arrays anywhere in the response
+ let rows=[];
+ (function walk(v,ctx){if(Array.isArray(v)){v.forEach(x=>walk(x,ctx));return}
+  if(v&&typeof v==='object'){
+   const name=v.participant||v.participant_id||v.name||v.id;
+   const tries=v.tries??v.receipt_count??v.submissions_count??v.count;
+   if(name&&tries!==undefined)rows.push({round:ctx.round||v.round||'',name,tries,last:v.last_at||v.submitted_at||v.updated_at||''});
+   const next={round:v.round??v.round_id??ctx.round};
+   Object.values(v).forEach(x=>walk(x,next))}})(body,{});
+ if(!rows.length){box.textContent='표로 바꿀 접수 항목을 찾지 못했습니다. 아래 원본 데이터를 확인해 주세요.';return}
+ const fmt=t=>{const d=new Date(t);return isNaN(d)?t:d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})};
+ box.innerHTML='<table><tr><th>회차</th><th>참가자</th><th>접수 횟수</th><th>마지막 제출</th></tr>'+
+  rows.map(x=>'<tr><td>'+x.round+'</td><td><b>'+x.name+'</b></td><td>'+x.tries+'번</td><td>'+(x.last?fmt(x.last):'-')+'</td></tr>').join('')+'</table>'}
+const _tryOpen=tryOpen;
+tryOpen=async k=>{const ok=await _tryOpen(k);if(ok)loadReceipts();return ok};
+if(sessionStorage.getItem("league-key"))loadReceipts();
 </script></body></html>
