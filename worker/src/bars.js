@@ -59,9 +59,10 @@ export function buildBars(rows,events,asOf){
   d:D,w:W,m:M,week_in_progress:live(wl),month_in_progress:live(ml),
   adjusted:events.filter(e=>D.length&&e.date>D[0][0]).map(e=>[e.date,Math.round(e.base_price/e.prev_close*1e4)/1e4]).sort()};
 }
-export async function tickerBars(env,ticker,asOf){
+/* events 를 주면 그 조정 목록을 쓴다(고정된 회차 자료). 안 주면 지금 표에서 읽는다. */
+export async function tickerBars(env,ticker,asOf,events=null){
  const [a,b]=await env.DB.batch([
   env.DB.prepare("SELECT date,open,high,low,close,volume FROM daily_candles_raw WHERE ticker=?1 AND source=?2 AND date<=?3 ORDER BY date").bind(ticker,KR_SOURCE,asOf),
   env.DB.prepare("SELECT date,prev_close,base_price FROM price_events WHERE ticker=?1 AND source=?2 AND date<=?3 AND status<>'ignored' ORDER BY date").bind(ticker,KR_SOURCE,asOf)]);
- return a.results.length?{ticker,...buildBars(a.results,b.results,asOf)}:null;
+ return a.results.length?{ticker,...buildBars(a.results,events||b.results,asOf)}:null;
 }
