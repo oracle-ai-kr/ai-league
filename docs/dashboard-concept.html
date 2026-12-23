@@ -100,16 +100,20 @@ document.querySelectorAll('nav button:not(#tab-settings)').forEach(b=>b.onclick=
  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on')});
 function renderReceipts(body){
  document.getElementById('receipt-raw').textContent=JSON.stringify(body,null,2);
- const box=document.getElementById('receipt-body');let rows=[];
- (function walk(v,ctx){if(Array.isArray(v)){v.forEach(x=>walk(x,ctx));return}
-  if(v&&typeof v==='object'){const name=v.participant||v.participant_id||v.name||v.id;
-   const tries=v.tries??v.receipt_count??v.submissions_count??v.count;
-   if(name&&tries!==undefined)rows.push({round:ctx.round||v.round||'',name,tries,last:v.last_at||v.submitted_at||v.updated_at||''});
-   const next={round:v.round??v.round_id??ctx.round};Object.values(v).forEach(x=>walk(x,next))}})(body,{});
- if(!rows.length){box.textContent='표로 바꿀 접수 항목을 찾지 못했습니다. 아래 원본 데이터를 확인해 주세요.';return}
- const fmt=t=>{const d=new Date(t);return isNaN(d)?t:d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})};
- box.innerHTML='<table><tr><th>회차</th><th>참가자</th><th>접수 횟수</th><th>마지막 제출</th></tr>'+
- rows.map(x=>'<tr><td>'+x.round+'</td><td><b>'+x.name+'</b></td><td>'+x.tries+'번</td><td>'+(x.last?fmt(x.last):'-')+'</td></tr>').join('')+'</table>'}
+ const box=document.getElementById('receipt-body');
+ const fmt=t=>{if(!t)return '-';const d=new Date(t.replace(' ','T'));return isNaN(d)?t:d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})};
+ let h='';
+ if(body.data_msg)h+='<p class="muted">자료: '+body.data_msg+'</p>';
+ for(const r of (body.rounds||[])){
+  h+='<p><b>'+r.round+'회차</b> '+(r.kind==='test'?'(연습)':'(실전)')+' · '+r.status+
+     '<br><span class="muted">마감 '+fmt(r.submit_deadline)+' · 체결일 '+(r.execution_date_kr||'-')+
+     ' · 기준 날짜 '+(r.as_of||'아직 고정 전')+'</span></p>';
+  if((r.submitted||[]).length){
+   h+='<table><tr><th>참가자</th><th>접수 횟수</th><th>마지막 제출</th></tr>'+
+    r.submitted.map(x=>'<tr><td><b>'+x.participant+'</b></td><td>'+x.tries+'번</td><td>'+fmt(x.received_at)+'</td></tr>').join('')+'</table>';
+  }else h+='<p class="muted">아직 제출 없음</p>';
+ }
+ box.innerHTML=h||'표시할 회차가 없습니다.'}
 async function tryOpen(k){
  try{const r=await fetch("https://ai-league-api.cheaheechang.workers.dev/api/organizer/status",{headers:{"x-league-key":k}});
   const body=await r.json().catch(()=>null);
