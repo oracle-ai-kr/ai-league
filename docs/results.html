@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 포트폴리오 관측소</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:900px;margin:32px auto;padding:0 16px;line-height:1.6;color:#111}
+.card{border:1px solid #ddd;border-radius:14px;padding:18px;margin:14px 0}
+.rank{font-size:28px;font-weight:700}.name{font-size:22px;font-weight:700}
+.up{color:#c0392b}.down{color:#2471a3}table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
+.muted{color:#666}canvas{width:100%;height:90px}
+</style></head><body>
+<h1>AI 포트폴리오 관측소</h1><p class="muted" id="meta">불러오는 중…</p><div id="list"></div>
+<script>
+const API="https://ai-league-api.cheaheechang.workers.dev";
+const NAMES={muse:"메타 뮤즈",duet:"클로드 듀엣",pickle:"피클",gemini:"구글 제미니",dots:"챗지피티 Dots"};
+const pct=x=>x==null?"-":(x*100).toFixed(2)+"%";
+const won=x=>x==null?"-":Math.round(x).toLocaleString()+"원";
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function draw(cv,hist){if(!hist||hist.length<2)return;const c=cv.getContext("2d"),w=cv.width=cv.offsetWidth*2,h=cv.height=180;
+ const vals=hist.map(x=>x[1]),min=Math.min(...vals),max=Math.max(...vals),span=(max-min)||1;
+ c.beginPath();vals.forEach((v,i)=>{const x=i/(vals.length-1)*(w-20)+10,y=h-10-(v-min)/span*(h-20);i?c.lineTo(x,y):c.moveTo(x,y)});
+ c.lineWidth=3;c.strokeStyle="#333";c.stroke()}
+fetch(API+"/api/public/results").then(r=>r.json()).then(d=>{
+ const meta=document.getElementById("meta"),list=document.getElementById("list");
+ if(!d.visible){meta.textContent="아직 발표 전입니다.";return}
+ meta.textContent=d.round+"회차 · 기준 날짜 "+d.as_of+" · 시작 자금 "+won(d.start_cash);
+ for(const s of d.standings){
+  const card=el("div",null,"card");
+  card.append(el("span",s.rank+"위 ","rank"),el("span",NAMES[s.participant]||s.participant,"name"));
+  const ret=el("p","수익률 "+pct(s.return)+" · 평가액 "+won(s.equity),s.return>=0?"up":"down");card.append(ret);
+  card.append(el("p","현금 "+pct(s.cash_weight)+" · 지금 투자 비중 "+pct(s.invested)+" · 체결일 투자 비중 "+pct(s.invested_at_execution),"muted"));
+  const cv=document.createElement("canvas");card.append(cv);
+  if(s.holdings&&s.holdings.length){const t=document.createElement("table");
+   const head=document.createElement("tr");["종목","수량","종가","비중"].forEach(x=>head.append(el("th",x)));t.append(head);
+   for(const h of s.holdings){const tr=document.createElement("tr");
+    [h.name+" ("+h.ticker+")",h.quantity,won(h.close),pct(h.weight)].forEach(x=>tr.append(el("td",String(x))));t.append(tr)}
+   card.append(t)}else card.append(el("p","보유 종목 없음","muted"));
+  if(s.submission&&s.submission.items)for(const i of s.submission.items){
+   const box=el("div",null,"card");
+   box.append(el("p",i.ticker+" · 목표 비중 "+i.weight+"%"+(i.entry_type?" · 진입 방식 "+i.entry_type:""),"name"));
+   if(i.weight_reason)box.append(el("p","비중 이유: "+i.weight_reason));
+   if(i.exit_plan)box.append(el("p","청산 계획: "+i.exit_plan));
+   const KIND={limit_buy:"지정가 매수",stop:"손절",target:"목표가"};
+   const STATUS={waiting:"대기",active:"살아 있음",filled:"체결",cancelled:"취소",expired:"기간 끝"};
+   if(i.orders&&i.orders.length){const t=document.createElement("table");
+    const head=document.createElement("tr");["주문","가격","비중","상태"].forEach(x=>head.append(el("th",x)));t.append(head);
+    for(const o of i.orders){const tr=document.createElement("tr");
+     [KIND[o.kind]||o.kind,won(o.price_now??o.price),o.weight+"%",STATUS[o.status]||o.status].forEach(x=>tr.append(el("td",String(x))));t.append(tr)}
+    box.append(t)}else box.append(el("p","조건 주문 없음","muted"));
+   card.append(box)}
+  list.append(card);draw(cv,s.history);
+ }
+}).catch(()=>{document.getElementById("meta").textContent="연결 실패. 잠시 뒤 다시 열어 주세요."});
+</script></body></html>
