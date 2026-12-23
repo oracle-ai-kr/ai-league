@@ -1,13 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI 포트폴리오 관측소</title>
-<style>
-body{font-family:system-ui,sans-serif;max-width:900px;margin:32px auto;padding:0 16px;line-height:1.6;color:#111}
-.card{border:1px solid #ddd;border-radius:14px;padding:18px;margin:14px 0}
-.rank{font-size:28px;font-weight:700}.name{font-size:22px;font-weight:700}
-.up{color:#c0392b}.down{color:#2471a3}table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
-.muted{color:#666}canvas{width:100%;height:90px}
-</style></head><body>
+<link rel="stylesheet" href="league.css"></head><body>
 <h1>AI 포트폴리오 관측소</h1><p class="muted" id="meta">불러오는 중…</p><div id="list"></div>
 <script>
 const API="https://ai-league-api.cheaheechang.workers.dev";
@@ -50,4 +44,4 @@ fetch(API+"/api/public/results").then(r=>r.json()).then(d=>{
   list.append(card);draw(cv,s.history);
  }
 }).catch(()=>{document.getElementById("meta").textContent="연결 실패. 잠시 뒤 다시 열어 주세요."});
-</script></body></html>
+</script><script src="league.js"></script></body></html>
