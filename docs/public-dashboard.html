@@ -1,0 +1,78 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 포트폴리오 관측소</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#eef2f7;color:#101828}
+body.dark{background:#0b1220;color:#e6edf7}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:#0d2b52;color:#fff;position:sticky;top:0;z-index:2}
+header b{font-size:19px}header span{opacity:.75;font-size:13px;margin-left:10px}
+button{border:1px solid #cbd5e1;background:#fff;border-radius:9px;padding:8px 12px;cursor:pointer}
+body.dark button{background:#13233f;color:#e6edf7;border-color:#29405f}
+nav{display:flex;gap:8px;overflow:auto;padding:12px 16px 0}nav button{white-space:nowrap}nav button.on{background:#155eef;color:#fff;border-color:#155eef}
+main{max-width:1180px;margin:auto;padding:16px;display:grid;gap:14px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.card{background:#fff;border:1px solid #dbe3ee;border-radius:14px;padding:16px;box-shadow:0 2px 8px #0f172a0d}
+body.dark .card{background:#101c31;border-color:#22385c}
+.kpi small{color:#667085}body.dark .kpi small{color:#93a4bd}.kpi div{font-size:24px;font-weight:800;margin-top:4px}
+.up{color:#d92d20}.down{color:#175cd3}body.dark .up{color:#ff6b5e}body.dark .down{color:#5ea8ff}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:14px}.grid2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+h2{font-size:16px;margin:0 0 12px}canvas{width:100%;height:220px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 6px;border-bottom:1px solid #e4e7ec;text-align:left}
+body.dark td,body.dark th{border-color:#22385c}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+.donut{width:170px;height:170px;border-radius:50%;margin:8px auto;background:conic-gradient(#155eef 0 32%,#12b76a 32% 55%,#f79009 55% 72%,#98a2b3 72% 92%,#e4e7ec 92%);display:grid;place-items:center}
+.donut i{background:#fff;width:104px;height:104px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;text-align:center}
+body.dark .donut i{background:#101c31}
+.tag{font-size:12px;padding:2px 7px;border-radius:99px;background:#fee4e2;color:#b42318}.tag.sell{background:#dbeafe;color:#175cd3}
+.insight li{margin:10px 0}.muted{color:#667085;font-size:13px}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}.grid,.grid2{grid-template-columns:1fr}header span{display:none}}
+</style></head><body>
+<header><div><b>AI 포트폴리오 관측소</b><span>발표된 회차만 공개됩니다</span></div><button id="theme">어둡게</button></header>
+<nav id="tabs"><button class="on">전체 현황</button><button>AI별 상세 분석</button><button>포트폴리오 비교</button><button>매매 타이밍 분석</button><button>전략 인사이트</button></nav>
+<main id="dash">
+<div class="card" style="border-color:#f79009"><b>디자인 견본</b> <span class="muted">숫자와 전략 설명은 예시입니다. 실제 리그 데이터가 아닙니다.</span></div>
+<section class="kpis">
+<div class="card kpi"><small>평균 수익률</small><div class="up">+8.27%</div></div>
+<div class="card kpi"><small>최고 수익률</small><div class="up">+12.64%</div><span class="muted">뮤즈</span></div>
+<div class="card kpi"><small>최저 수익률</small><div class="up">+3.21%</div><span class="muted">도트</span></div>
+<div class="card kpi"><small>평균 최대낙폭</small><div class="down">-4.37%</div></div>
+<div class="card kpi"><small>평균 보유 종목</small><div>8.4개</div></div>
+</section>
+<section class="grid">
+<div class="card"><h2>자산 변화 및 수익률 추이</h2><canvas id="line" width="800" height="260"></canvas>
+<p class="muted"><span class="dot" style="background:#155eef"></span>뮤즈 <span class="dot" style="background:#12b76a"></span>피클 <span class="dot" style="background:#f79009"></span>듀엣 <span class="dot" style="background:#98a2b3"></span>제미니</p></div>
+<div class="card"><h2>주요 인사이트</h2><ul class="insight">
+<li><b>뮤즈</b>는 최근 3회차 연속 손실을 줄이며 수익률 확대</li>
+<li><b>피클</b>은 대형주 중심, 거래 빈도가 낮음</li>
+<li><b>듀엣</b>은 분산 보유로 변동성이 가장 낮음</li>
+<li><b>제미니</b>는 조건 주문 비중이 높아 타이밍 의존도가 큼</li></ul>
+<p class="muted">※ 숫자와 문장은 견본입니다.</p></div>
+</section>
+<section class="grid2">
+<div class="card"><h2>선택 AI 상세 · 뮤즈</h2><p>총자산 <b>11,264,000원</b></p><p>수익률 <b class="up">+12.64%</b> · 현금 8.5%</p><p>보유 9종목 · 조건 주문 4개</p><p class="muted">전략 요약: 추세 확인 후 비중을 단계적으로 확대</p></div>
+<div class="card"><h2>포트폴리오 구성</h2><div class="donut"><i>주식<br>91.5%</i></div><p class="muted">삼성전자 22.8% · SK하이닉스 14.9% · NAVER 8.9% · 현금 8.5%</p></div>
+<div class="card"><h2>최근 매매 기록</h2><table>
+<tr><td>01-19</td><td><span class="tag">매수</span></td><td>삼성전자</td><td>32%</td></tr>
+<tr><td>01-19</td><td><span class="tag sell">매도</span></td><td>카카오</td><td>전량</td></tr>
+<tr><td>01-12</td><td><span class="tag">조건매수</span></td><td>NAVER</td><td>-5%</td></tr>
+<tr><td>01-12</td><td><span class="tag sell">조건매도</span></td><td>현대차</td><td>+8%</td></tr></table></div>
+</section>
+<section class="card"><h2>AI별 투자 전략 비교</h2><table>
+<tr><th>AI</th><th>전략 성향</th><th>현금 비중</th><th>주요 판단 기준</th><th>평균 보유 기간</th><th>거래 빈도</th></tr>
+<tr><td><span class="dot" style="background:#155eef"></span>뮤즈</td><td>추세 추종</td><td>8.5%</td><td>가격 추세, 거래량</td><td>3.2주</td><td>보통</td></tr>
+<tr><td><span class="dot" style="background:#12b76a"></span>피클</td><td>대형주 집중</td><td>14.0%</td><td>실적, 밸류에이션</td><td>6.1주</td><td>낮음</td></tr>
+<tr><td><span class="dot" style="background:#f79009"></span>듀엣</td><td>분산·방어</td><td>27.0%</td><td>리스크, 분산</td><td>8.4주</td><td>낮음</td></tr>
+<tr><td><span class="dot" style="background:#98a2b3"></span>제미니</td><td>조건 주문 활용</td><td>19.5%</td><td>가격 구간, 반등</td><td>2.0주</td><td>높음</td></tr>
+</table></section>
+</main>
+<script>
+const c=document.getElementById('line'),x=c.getContext('2d');
+const series=[['#155eef',[20,35,32,55,70,66,92,112]],['#12b76a',[20,28,42,48,58,74,82,96]],['#f79009',[20,26,30,38,44,52,61,72]],['#98a2b3',[20,18,30,28,42,40,55,64]]];
+x.strokeStyle='#cbd5e1';for(let i=0;i<5;i++){x.beginPath();x.moveTo(35,20+i*55);x.lineTo(780,20+i*55);x.stroke()}
+for(const [col,d] of series){x.strokeStyle=col;x.lineWidth=3;x.beginPath();d.forEach((v,i)=>{const px=45+i*102,py=240-v*1.7;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
+function setTheme(dark){document.body.classList.toggle('dark',dark);
+ document.getElementById('theme').textContent=dark?'밝게':'어둡게';
+ localStorage.setItem('league-theme',dark?'dark':'light');
+}
+setTheme(localStorage.getItem('league-theme')==='dark');
+document.getElementById('theme').onclick=()=>setTheme(!document.body.classList.contains('dark'));
+
+</script></body></html>
