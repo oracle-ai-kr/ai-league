@@ -29,6 +29,8 @@ body.dark .donut i{background:#101c31}
 <nav id="tabs"><button class="on">전체 현황</button><button>AI별 상세 분석</button><button>포트폴리오 비교</button><button>매매 타이밍 분석</button><button>전략 인사이트</button></nav>
 <main id="dash">
 <div class="card" style="border-color:#f79009"><b>디자인 견본</b> <span class="muted">숫자와 전략 설명은 예시입니다. 실제 리그 데이터가 아닙니다.</span></div>
+<section class="card" id="public-results"><h2>발표 결과 <span class="muted">실제 데이터</span></h2>
+<div id="public-body" class="muted">불러오는 중...</div></section>
 <section class="kpis">
 <div class="card kpi"><small>평균 수익률</small><div class="up">+8.27%</div></div>
 <div class="card kpi"><small>최고 수익률</small><div class="up">+12.64%</div><span class="muted">뮤즈</span></div>
@@ -75,4 +77,19 @@ function setTheme(dark){document.body.classList.toggle('dark',dark);
 setTheme(localStorage.getItem('league-theme')==='dark');
 document.getElementById('theme').onclick=()=>setTheme(!document.body.classList.contains('dark'));
 
+
+const NAMES={muse:"메타 뮤즈",duet:"클로드 듀엣",pickle:"피클",gemini:"구글 제미니",dots:"챗지피티 Dots"};
+const pct=x=>x==null?"-":(x*100).toFixed(2)+"%";
+const won=x=>x==null?"-":Math.round(x).toLocaleString()+"원";
+fetch("https://ai-league-api.cheaheechang.workers.dev/api/public/results").then(r=>r.json()).then(d=>{
+ const box=document.getElementById('public-body');
+ if(!d.visible){box.textContent='아직 발표 전입니다. 첫 발표 뒤 이곳에 순위와 보유 종목이 나옵니다.';return}
+ let h='<p class="muted">'+d.round+'회차 · 기준 날짜 '+d.as_of+' · 시작 자금 '+won(d.start_cash)+'</p>';
+ h+='<table><tr><th>순위</th><th>AI</th><th>수익률</th><th>평가액</th><th>현금</th><th>보유</th></tr>';
+ for(const s of d.standings){
+  h+='<tr><td><b>'+s.rank+'위</b></td><td><b>'+(NAMES[s.participant]||s.participant)+'</b></td>'+
+  '<td class="'+(s.return>=0?'up':'down')+'">'+pct(s.return)+'</td><td>'+won(s.equity)+'</td><td>'+pct(s.cash_weight)+'</td>'+
+  '<td>'+(s.holdings||[]).map(x=>x.name+' '+pct(x.weight)).join('<br>')+'</td></tr>'}
+ box.innerHTML=h+'</table>';
+}).catch(()=>{document.getElementById('public-body').textContent='연결 실패. 잠시 뒤 다시 열어 주세요.'});
 </script></body></html>
