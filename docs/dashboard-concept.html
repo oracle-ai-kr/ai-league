@@ -138,6 +138,7 @@ async function loadPreview(){const k=sessionStorage.getItem("league-key");
   document.getElementById('preview-raw').textContent=JSON.stringify(body,null,2);
   if(r.status!==200){box.textContent='불러오지 못했습니다. status '+r.status;return}
   const list=body.participants||body.results||body.rankings||[];
+  if(body&&body.visible===false){box.textContent='아직 발표 전이라 서버가 미리보기 데이터를 주지 않습니다. 빌더에게 주최자 미리보기 기능을 요청해야 합니다.';return}
   if(!Array.isArray(list)||!list.length){box.textContent='표로 바꿀 참가자 항목을 찾지 못했습니다. 아래 원본 데이터를 확인해 주세요.';return}
   box.innerHTML=list.map(x=>{
    const name=x.participant||x.name||x.id||'';
