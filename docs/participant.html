@@ -37,14 +37,15 @@ async function loadMy(){saveKey();const r=await call("/api/my");const d=r.body||
  $("my-raw").textContent=JSON.stringify(d,null,2);
  const box=$("my-view");
  if(r.status!==200){box.textContent='불러오지 못했습니다. status '+r.status+' 키를 확인해 주세요.';return}
- const sub=d.submission||d.current_submission||d.latest_submission||null;
+ const open=(d.open_round&&typeof d.open_round==='object')?d.open_round:{};
+ const sub=d.submission||d.current_submission||d.latest_submission||open.submission||null;
  const items=(sub&&sub.items)||d.items||d.holdings||[];
  const cash=sub?sub.cash:(d.cash??d.cash_weight);
  let h='<table>'+
  '<tr><th>참가자</th><td><b>'+esc(d.participant||d.name||'-')+'</b></td></tr>'+
- '<tr><th>열린 회차</th><td>'+esc(d.open_round??d.round??'-')+'</td></tr>'+
- '<tr><th>제출 마감</th><td>'+fmtTime(d.deadline||d.submit_deadline)+'</td></tr>'+
- '<tr><th>제출 여부</th><td>'+(d.submitted||sub?'제출함':'아직 제출 안 함')+
+ '<tr><th>열린 회차</th><td>'+esc(open.round??d.round??(typeof d.open_round==='number'?d.open_round:'-'))+'</td></tr>'+
+ '<tr><th>제출 마감</th><td>'+fmtTime(d.deadline||d.submit_deadline||open.submit_deadline||open.deadline)+'</td></tr>'+
+ '<tr><th>제출 여부</th><td>'+(d.submitted||open.submitted||sub?'제출함':'아직 제출 안 함')+
    (d.tries!=null?' · '+d.tries+'번 접수':'')+'</td></tr>'+
  (cash!=null?'<tr><th>현금 비중</th><td>'+esc(cash)+'%</td></tr>':'')+
  (d.bars_used!=null?'<tr><th>상세 봉 사용</th><td>'+esc(d.bars_used)+' / 20종목</td></tr>':'')+
