@@ -19,7 +19,7 @@ export async function results(env,kind,want){
  const by=new Map(); for(const v of vals){if(!by.has(v.participant)) by.set(v.participant,[]);by.get(v.participant).push(v);}
  const asOf=[...by.values()].map(a=>a[a.length-1].date).sort()[0]; if(!asOf) return {...base,visible:false,reason:"평가 기록 없음"};
  const [subs,items,orders,exs,adj]=[
-  await all(env.DB.prepare("SELECT id,participant,cash,received_at FROM submissions WHERE round=? AND is_final=1").bind(rd.round)),
+  await all(env.DB.prepare("SELECT id,participant,cash,basis,received_at FROM submissions WHERE round=? AND is_final=1").bind(rd.round)),
   await all(env.DB.prepare("SELECT i.submission_id AS id,i.ticker,u.name,i.weight,i.entry_type,i.exit_plan,i.weight_reason FROM submission_items i LEFT JOIN universe_tickers u ON u.ticker=i.ticker WHERE i.submission_id IN (SELECT id FROM submissions WHERE round=? AND is_final=1) ORDER BY i.rowid").bind(rd.round)),
   await all(env.DB.prepare("SELECT submission_id AS id,ticker,seq,kind,price,price_now,weight,status,note FROM submission_orders WHERE submission_id IN (SELECT id FROM submissions WHERE round=? AND is_final=1) ORDER BY ticker,seq").bind(rd.round)),
   await all(env.DB.prepare("SELECT e.id,e.round,e.participant,e.ticker,u.name,e.side,e.kind,e.price,e.quantity,e.amount,e.fee,e.executed_on FROM executions e LEFT JOIN universe_tickers u ON u.ticker=e.ticker WHERE e.executed_on<=? ORDER BY e.id").bind(asOf)),
@@ -39,7 +39,7 @@ export async function results(env,kind,want){
   const inv=x=>x?r4(1-x.cash/x.equity):null;
   return {participant:p,equity:n.equity,return:r4(n.equity/START_CASH-1),cash_weight:r4(n.cash/n.equity),invested:inv(n),invested_at_execution:inv(at),
    holdings:[...(hold.get(p)||[])].map(([t,u])=>({ticker:t,name:names.get(t)||null,quantity:qty(u),close:close.get(t),weight:r4(qty(u)*close.get(t)/n.equity)})).sort((x,y)=>y.weight-x.weight),
-   submission:s?{cash:s.cash,received_at:s.received_at,items:items.filter(i=>i.id===s.id).map(({id,...i})=>({...i,orders:orders.filter(o=>o.id===id&&o.ticker===i.ticker).map(({id,ticker,...o})=>o)}))}:null,
+   submission:s?{cash:s.cash,basis:s.basis,received_at:s.received_at,items:items.filter(i=>i.id===s.id).map(({id,...i})=>({...i,orders:orders.filter(o=>o.id===id&&o.ticker===i.ticker).map(({id,ticker,...o})=>o)}))}:null,
    executions:exs.filter(e=>e.participant===p&&e.round===rd.round).map(({id,participant,round,...e})=>e),
    history:v.map(x=>[x.date,x.equity])};
  }).filter(Boolean).sort((a,b)=>b.equity-a.equity||(a.participant<b.participant?-1:1));
@@ -64,17 +64,22 @@ export async function previewResults(req,env){
  const subs=await finalSubs(env,rd.round), out=[];
  for(const id of [...new Set([...subs,...strat].map(x=>x.participant))].sort()){
   const {participant,...s}=strat.find(x=>x.participant===id)||{};
-  out.push({...(subs.find(x=>x.participant===id)||{participant:id,received_at:null,cash:null,tries:0,items:[]}),strategy:participant?s:null,account:await accountOf(env,id)});
+  out.push({...(subs.find(x=>x.participant===id)||{participant:id,received_at:null,cash:null,basis:null,tries:0,items:[]}),strategy:participant?s:null,account:await accountOf(env,id)});
  }
  return json({...r,visible:true,round:rd.round,status:rd.status,revealed:rd.status==="revealed",participants:out},200,env);
 }
-/* 시즌 끝내기. 진짜 회차가 모두 발표된 뒤 한 번만. 이때부터 전략 선언문이 공개된다. */
+/* 시즌 끝내기. 진짜 회차가 모두 발표되고 마지막 평가일까지 셈이 끝난 뒤 한 번만. 이때부터 전략 선언문이 공개된다.
+   순위는 정산이 마지막 평가일에서 멈춰서 정해진다(settle.js). 그래서 언제 눌러도 결과가 같다. */
 export async function endSeason(req,env,who){
  let b=null; try{b=await req.json()}catch{}
  if(b?.confirm!=="시즌 종료") return json({ok:false,errs:['confirm 에 "시즌 종료" 라고 적기']},400,env);
  if(await seasonEnded(env)) return json({ok:true,already:true},200,env);
  const c=await env.DB.prepare("SELECT COUNT(*) AS n,SUM(status='revealed') AS r FROM rounds WHERE kind='real'").first();
  if(!c.n||c.n!==c.r) return json({ok:false,errs:["아직 발표하지 않은 회차가 있음"]},409,env);
- await env.DB.prepare("INSERT INTO audit_logs (actor,action,detail) VALUES (?,?,?)").bind(who.id,SEASON_END,JSON.stringify({rounds:c.n})).run();
- return json({ok:true},200,env);
+ const newest=(await env.DB.prepare("SELECT newest FROM collect_jobs WHERE ticker='*daily'").first())?.newest||"", {days,last}=await roundDays(env,newest), day=days.filter(d=>d<=last).pop();
+ if(newest<last) return json({ok:false,errs:["마지막 평가일("+last+") 자료가 아직 없음. 다음 영업일 13시 뒤에 다시 누르기"]},409,env);
+ const done=await all(env.DB.prepare("SELECT s.participant,(SELECT MAX(date) FROM daily_valuations v WHERE v.participant=s.participant) AS d FROM submissions s WHERE s.is_final=1 GROUP BY s.participant ORDER BY s.participant")), late=done.filter(x=>kindOf(x.participant)==="real"&&!((x.d||"")>=day)).map(x=>x.participant);
+ if(late.length) return json({ok:false,errs:["마지막 평가일("+day+")까지 셈이 안 끝난 참가자: "+late.join(", ")]},409,env);
+ await env.DB.prepare("INSERT INTO audit_logs (actor,action,detail) VALUES (?,?,?)").bind(who.id,SEASON_END,JSON.stringify({rounds:c.n,last_day:day})).run();
+ return json({ok:true,last_day:day},200,env);
 }
