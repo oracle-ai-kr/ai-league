@@ -3,6 +3,8 @@ import {json} from "./http.js";
 import {audit} from "./db.js";
 import {kindOf,kindOfRound,zoned,kstDate} from "./rounds.js";
 import {KR_SOURCE} from "./data/kr-public-api.js";
+import {dummyTag,dummyOf,dummyStatus} from "./dummy.js";
+export const VERSION="3판";
 const all=async q=>(await q.all()).results||[], bad=(s,e,env)=>json({ok:false,errs:[e]},s,env), r4=x=>Math.round(x*1e4)/1e4;
 const isDate=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T00:00:00Z"));
 const group=(rows,k)=>{const m=new Map();for(const x of rows){const {[k]:id,...y}=x;if(!m.has(id)) m.set(id,[]);m.get(id).push(y);}return m};
@@ -24,14 +26,14 @@ export async function organizerView(req,env){
   /* 실제 투자 비중: 체결일 종가 뒤와 가장 최근 */
   const v=await all(env.DB.prepare("SELECT date,equity,cash FROM daily_valuations WHERE participant=? ORDER BY date").bind(s.participant));
   const inv=x=>x&&{date:x.date,equity:x.equity,cash:x.cash,invested:x.equity>0?r4(1-x.cash/x.equity):null};
-  out.push({participant:s.participant,skip:!!s.skip,cash:s.skip?null:s.cash,basis:s.basis,received_at:s.received_at,items:(items.get(s.id)||[]).map(i=>({...i,orders:(orders.get(s.id)||[]).filter(o=>o.ticker===i.ticker).map(({ticker,...o})=>o)})),
+  out.push({participant:s.participant,...dummyTag(s.participant),skip:!!s.skip,cash:s.skip?null:s.cash,basis:s.basis,received_at:s.received_at,items:(items.get(s.id)||[]).map(i=>({...i,orders:(orders.get(s.id)||[]).filter(o=>o.ticker===i.ticker).map(({ticker,...o})=>o)})),
    executions:mine,at_execution:inv(v.find(x=>x.date===day))||null,latest:inv(v[v.length-1])||null});
  }
  const strat=(await all(env.DB.prepare("SELECT participant,entry,exit,weight,cash FROM strategy_declarations"))).filter(x=>kindOf(x.participant)===rd.kind);
  return json({visible:true,round:rd.round,kind:rd.kind,submissions:out,strategies:strat},200,env);
 }
 
-/* 진행 상황. 누가 냈는지, 셈이 어디까지 갔는지, 사람이 정해야 할 기준가 변경이 있는지 */
+/* 진행 상황. 더미는 submitted 가 아니라 dummies 에 따로 나온다. 누가 냈는지, 셈이 어디까지 갔는지, 사람이 정해야 할 기준가 변경이 있는지 */
 export async function statusView(req,env){
  const rounds=await all(env.DB.prepare("SELECT r.round,r.kind,r.status,r.submit_deadline,r.execution_date_kr,s.as_of,s.sha256 FROM rounds r LEFT JOIN round_snapshots s ON s.round=r.round AND s.market='KR' ORDER BY r.round"));
  const subs=group(await all(env.DB.prepare("SELECT round,participant,MAX(received_at) AS received_at,COUNT(*) AS tries,MAX(is_final*skip) AS skip FROM submissions GROUP BY round,participant ORDER BY participant")),"round");
@@ -39,7 +41,8 @@ export async function statusView(req,env){
  const daily=await env.DB.prepare("SELECT newest,msg,updated_at FROM collect_jobs WHERE ticker='*daily'").first();
  const review=await all(env.DB.prepare(`SELECT e.ticker,u.name,e.date,e.prev_close,e.base_price,e.prev_shares,e.shares,e.note FROM price_events e LEFT JOIN universe_tickers u ON u.ticker=e.ticker
   WHERE e.status='review' AND e.source=?1 AND e.date>=(SELECT MIN(execution_date_kr) FROM rounds) AND (e.ticker IN (SELECT ticker FROM holdings) OR e.ticker IN (SELECT ticker FROM submission_items i JOIN submissions s ON s.id=i.submission_id WHERE s.is_final=1)) ORDER BY e.date`).bind(KR_SOURCE));
- return json({ok:true,data_until:daily?.newest||null,data_msg:daily?.msg||null,rounds:rounds.map(r=>({...r,submitted:(subs.get(r.round)||[]).map(x=>({...x,skip:!!x.skip}))})),settled,review},200,env);
+ const dummies=await dummyStatus(env,rounds);
+ return json({ok:true,worker_version:VERSION,data_until:daily?.newest||null,data_msg:daily?.msg||null,rounds:rounds.map(r=>({...r,submitted:(subs.get(r.round)||[]).filter(x=>!dummyOf(x.participant)).map(x=>({...x,skip:!!x.skip})),dummies:dummies.get(r.round)||[]})),settled,review},200,env);
 }
 /* 상세 봉을 누가 무엇을 봤는지. 주최자만 */
 export async function viewsView(req,env){
