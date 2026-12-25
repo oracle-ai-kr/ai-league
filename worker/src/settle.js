@@ -22,7 +22,7 @@ export async function roundDays(env,newest){
 /* limit: 한 번 예약에 처리할 참가자·날짜 수 */
 export async function settle(env,limit=40){
  const newest=(await env.DB.prepare("SELECT newest FROM collect_jobs WHERE ticker='*daily'").first())?.newest; if(!newest) return [];
- const subs=await all(env.DB.prepare("SELECT id,round,participant FROM submissions WHERE is_final=1 ORDER BY round")); 
+ const subs=await all(env.DB.prepare("SELECT id,round,participant,skip FROM submissions WHERE is_final=1 ORDER BY round")); 
  const {rounds,days,last}=await roundDays(env,newest), out=[];
  if(!rounds.some(r=>r.day)) return out;
  if((await env.DB.prepare("SELECT COUNT(*) AS n FROM collect_jobs WHERE ticker<>'*daily' AND status IN ('pending','running')").first()).n) return out;
@@ -30,10 +30,12 @@ export async function settle(env,limit=40){
  for(const p of [...new Set(subs.map(s=>s.participant))]){
   const mine=subs.filter(s=>s.participant===p), rs=rounds.filter(r=>r.kind===kindOf(p)), start=rs.filter(r=>r.day&&mine.some(s=>s.round===r.round)).map(r=>r.day).sort()[0];
   if(!start) continue;
+  /* 휴회는 안 낸 것과 똑같이 셈한다: 보유는 그대로, 조건 주문은 그 회차 마감에서 끝. 첫 회차부터 휴회면 현금만 든 채로 평가한다. */
+  const traded=mine.filter(s=>!s.skip);
   /* 진짜 참가자는 시즌 마지막 평가일까지만 셈한다. 다음 회차를 만들면 멈춘 날 다음부터 이어서 간다. 연습 참가자는 계속 간다. */
   for(const d of days.filter(d=>kindOf(p)!=="real"||d<=last).filter(d=>done.has(p)?d>done.get(p):d>=start)){
    if(limit--<=0) return out;
-   const r=await oneDay(env,p,d,mine,rs);
+   const r=await oneDay(env,p,d,traded,rs);
    if(r.wait){out.push(p+" "+d+" 확인 필요 "+r.wait.join(" "));break;}
    done.set(p,d); if(r.fills) out.push(p+" "+d+" 체결 "+r.fills);
   }
@@ -79,7 +81,7 @@ async function oneDay(env,p,d,mine,rs){
   bars.set(t,{ticker:t,close:b?b.close:0,open:0,high:0,low:0,volume:0,missing:true});
  }
  const fills=enter?executeRound(state,items,newOrders,bars).fills:over||!cur?[]:conditionalDay(state,oldOrders,new Map(items.map(i=>[i.ticker,i.weight])),bars);
- const round=(enter||cur).round;
+ const round=(enter||cur)?.round;
 
  const head=DB.prepare("INSERT INTO daily_valuations (participant,date,equity,cash) VALUES (?,?,?,?)").bind(p,d,equity(state,bars),state.cash);
  for(const f of fills){
