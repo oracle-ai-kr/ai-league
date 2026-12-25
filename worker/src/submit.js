@@ -1,5 +1,5 @@
 import {json} from "./http.js";
-import {validateSubmission} from "./rules.js";
+import {validateSubmission,cleanBasis} from "./rules.js";
 import {audit,sha256Hex} from "./db.js";
 import {kindOf,openRound,ruleRound,zoned} from "./rounds.js";
 export async function submit(req,env,who){
@@ -38,8 +38,8 @@ export async function submit(req,env,who){
  await env.DB.batch([
   env.DB.prepare("UPDATE submissions SET is_final = 0 WHERE participant = ? AND round = ? AND is_final = 1")
    .bind(who.id,roundRow.round),
-  env.DB.prepare("INSERT INTO submissions (id, round, participant, cash, content_hash) VALUES (?, ?, ?, ?, ?)")
-   .bind(receipt,roundRow.round,who.id,body.cash,hash),
+  env.DB.prepare("INSERT INTO submissions (id, round, participant, cash, content_hash, basis) VALUES (?, ?, ?, ?, ?, ?)")
+   .bind(receipt,roundRow.round,who.id,body.cash,hash,cleanBasis(body.basis)),
   ...body.items.map(i=>env.DB.prepare(
    "INSERT INTO submission_items (submission_id, ticker, weight, entry_type, exit_plan, weight_reason) VALUES (?, ?, ?, ?, ?, ?)")
    .bind(receipt,i.ticker,i.weight,i.entry_type??null,i.exit_plan??null,i.weight_reason??null)),
