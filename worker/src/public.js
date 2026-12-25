@@ -1,5 +1,6 @@
 import {json,corsHeaders} from "./http.js";
-import {kindOf} from "./rounds.js";
+import {kindOf,ruleRound} from "./rounds.js";
+import {MIN_ROUND,tooMuchCash} from "./rules.js";
 import {roundDays} from "./settle.js";
 import {START_CASH,units,qty} from "./pipeline.js";
 import {KR_SOURCE} from "./data/kr-public-api.js";
@@ -9,7 +10,9 @@ export async function publicSummary(env){return json({season:1,status:"준비 �
 const seasonEnded=async env=>!!(await env.DB.prepare("SELECT 1 AS x FROM audit_logs WHERE action=? LIMIT 1").bind(SEASON_END).first());
 
 /* 발표된 회차의 공개 내용. 다음 회차가 이미 체결됐어도 발표 전이면 새지 않게, 그 체결일 앞날까지의 기록만으로 보유를 다시 쌓는다.
-   순위는 참가자 모두의 셈이 끝난 마지막 날(as_of) 하나로 매긴다. */
+   순위는 참가자 모두의 셈이 끝난 마지막 날(as_of) 하나로 매긴다.
+   3회차부터 그 회차에 아무것도 내지 않았고 체결일에 현금이 70%를 넘던 참가자는 rule_unmet 이 true 이고 순위(rank)가 null 이며 맨 뒤에 온다.
+   종목별 이유와 계획, 조건 주문은 공개하지 않는다. 제출에서 나가는 것은 현금 비중, 한 줄 근거(basis), 휴회 여부뿐이다. */
 export async function results(env,kind,want){
  const {rounds,days}=await roundDays(env,"9999-12-31"), mine=rounds.filter(r=>r.kind===kind), open=mine.filter(r=>r.status==="revealed"), rd=want==null?open[open.length-1]:open.find(r=>r.round===want);
  const base={ok:true,revealed_rounds:open.map(r=>r.round)};
@@ -18,17 +21,20 @@ export async function results(env,kind,want){
  const vals=(await all(env.DB.prepare("SELECT participant,date,equity,cash FROM daily_valuations WHERE date<? ORDER BY participant,date").bind(cap))).filter(v=>kindOf(v.participant)===kind);
  const by=new Map(); for(const v of vals){if(!by.has(v.participant)) by.set(v.participant,[]);by.get(v.participant).push(v);}
  const asOf=[...by.values()].map(a=>a[a.length-1].date).sort()[0]; if(!asOf) return {...base,visible:false,reason:"평가 기록 없음"};
- const [subs,items,orders,exs,adj]=[
-  await all(env.DB.prepare("SELECT id,participant,cash,basis,received_at FROM submissions WHERE round=? AND is_final=1").bind(rd.round)),
-  await all(env.DB.prepare("SELECT i.submission_id AS id,i.ticker,u.name,i.weight,i.entry_type,i.exit_plan,i.weight_reason FROM submission_items i LEFT JOIN universe_tickers u ON u.ticker=i.ticker WHERE i.submission_id IN (SELECT id FROM submissions WHERE round=? AND is_final=1) ORDER BY i.rowid").bind(rd.round)),
-  await all(env.DB.prepare("SELECT submission_id AS id,ticker,seq,kind,price,price_now,weight,status,note FROM submission_orders WHERE submission_id IN (SELECT id FROM submissions WHERE round=? AND is_final=1) ORDER BY ticker,seq").bind(rd.round)),
+ const [subs,exs,adj]=[
+  await all(env.DB.prepare("SELECT participant,cash,basis,skip,received_at FROM submissions WHERE round=? AND is_final=1").bind(rd.round)),
   await all(env.DB.prepare("SELECT e.id,e.round,e.participant,e.ticker,u.name,e.side,e.kind,e.price,e.quantity,e.amount,e.fee,e.executed_on FROM executions e LEFT JOIN universe_tickers u ON u.ticker=e.ticker WHERE e.executed_on<=? ORDER BY e.id").bind(asOf)),
   await all(env.DB.prepare("SELECT participant,ticker,date,qty_after FROM holding_adjustments WHERE date<=? ORDER BY date,id").bind(asOf))];
  /* 보유 다시 쌓기: 같은 날이면 분할 조정이 먼저, 그다음 체결 순서대로 */
- const hold=new Map(), names=new Map(), log=[...adj.map(a=>({...a,d:a.date,o:0})),...exs.map(e=>({...e,d:e.executed_on,o:1}))].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.o-b.o||(a.id||0)-(b.id||0));
+ const hold=new Map(), cost=new Map(), names=new Map(), log=[...adj.map(a=>({...a,d:a.date,o:0})),...exs.map(e=>({...e,d:e.executed_on,o:1}))].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.o-b.o||(a.id||0)-(b.id||0));
  for(const x of log){
   if(!by.has(x.participant)) continue;
   if(!hold.has(x.participant)) hold.set(x.participant,new Map());
+  /* 체결일까지 산 값(평균단가 × 수량). 팔면 판 비율만큼 줄고, 분할로는 안 바뀐다. */
+  if(x.o&&x.d<=rd.day){
+   const k=x.participant+" "+x.ticker, v=cost.get(k)||0, had=hold.get(x.participant).get(x.ticker)||0;
+   cost.set(k,x.side==="buy"?v+x.amount:had>0?v*(1-units(x.quantity)/had):0);
+  }
   const h=hold.get(x.participant), u=x.o?(h.get(x.ticker)||0)+(x.side==="buy"?1:-1)*units(x.quantity):units(x.qty_after); if(x.name) names.set(x.ticker,x.name);
   if(u>0) h.set(x.ticker,u); else h.delete(x.ticker);
  }
@@ -37,17 +43,26 @@ export async function results(env,kind,want){
  const table=[...by].map(([p,a])=>{
   const v=a.filter(x=>x.date<=asOf), n=v[v.length-1], s=subs.find(x=>x.participant===p), at=v.find(x=>x.date===rd.day); if(!n) return null;
   const inv=x=>x?r4(1-x.cash/x.equity):null;
-  return {participant:p,equity:n.equity,return:r4(n.equity/START_CASH-1),cash_weight:r4(n.cash/n.equity),invested:inv(n),invested_at_execution:inv(at),
+  const paid=[...cost].reduce((a,[k,v])=>a+(k.startsWith(p+" ")?v:0),0), unmet=!s&&ruleRound(rd.round,kind)>=MIN_ROUND&&!!at&&tooMuchCash(at.cash,paid);
+  return {participant:p,rule_unmet:unmet,equity:n.equity,return:r4(n.equity/START_CASH-1),cash_weight:r4(n.cash/n.equity),invested:inv(n),invested_at_execution:inv(at),
    holdings:[...(hold.get(p)||[])].map(([t,u])=>({ticker:t,name:names.get(t)||null,quantity:qty(u),close:close.get(t),weight:r4(qty(u)*close.get(t)/n.equity)})).sort((x,y)=>y.weight-x.weight),
-   submission:s?{cash:s.cash,basis:s.basis,received_at:s.received_at,items:items.filter(i=>i.id===s.id).map(({id,...i})=>({...i,orders:orders.filter(o=>o.id===id&&o.ticker===i.ticker).map(({id,ticker,...o})=>o)}))}:null,
+   submission:s?{skip:!!s.skip,cash:s.skip?null:s.cash,basis:s.basis,received_at:s.received_at}:null,
+   ...stats(v,exs.filter(e=>e.participant===p)),
    executions:exs.filter(e=>e.participant===p&&e.round===rd.round).map(({id,participant,round,...e})=>e),
    history:v.map(x=>[x.date,x.equity])};
- }).filter(Boolean).sort((a,b)=>b.equity-a.equity||(a.participant<b.participant?-1:1));
- table.forEach((x,i)=>{x.rank=i&&table[i-1].equity===x.equity?table[i-1].rank:i+1;});
+ }).filter(Boolean).sort((a,b)=>a.rule_unmet-b.rule_unmet||b.equity-a.equity||(a.participant<b.participant?-1:1));
+ table.forEach((x,i)=>{x.rank=x.rule_unmet?null:i&&table[i-1].equity===x.equity?table[i-1].rank:i+1;});
  const out={...base,visible:true,round:rd.round,execution_date:rd.day,as_of:asOf,start_cash:START_CASH,standings:table};
  /* 전략 선언문은 시즌이 끝난 뒤에만 */
  if(kind==="real"&&await seasonEnded(env)) out.strategies=(await all(env.DB.prepare("SELECT participant,entry,exit,weight,cash FROM strategy_declarations"))).filter(x=>kindOf(x.participant)===kind);
  return out;
+}
+/* 순위와 함께 보이는 셋(모두 소수, 0.05 = 5%). v: 날짜순 평가 기록, ex: 그날까지의 모든 체결
+   max_drawdown: 평가액이 그때까지의 최고점(시작 자산 포함)에서 가장 크게 떨어진 비율. turnover: (매수액+매도액) ÷ 2 ÷ 평균 평가액, 시즌 누적. avg_cash_weight: 날마다 현금 ÷ 평가액의 평균 */
+export function stats(v,ex){
+ let top=START_CASH, dd=0; for(const x of v){top=Math.max(top,x.equity);dd=Math.max(dd,1-x.equity/top);}
+ const mean=f=>v.reduce((s,x)=>s+f(x),0)/v.length;
+ return {max_drawdown:r4(dd),turnover:r4(ex.reduce((s,e)=>s+e.amount,0)/2/mean(x=>x.equity)),avg_cash_weight:r4(mean(x=>x.cash/x.equity))};
 }
 const asked=req=>{const q=new URL(req.url).searchParams.get("round");return q===null?null:/^\d{1,3}$/.test(q)?Number(q):-1};
 /* 누구나. 진짜 회차 중 발표된 것만 */
@@ -64,7 +79,7 @@ export async function previewResults(req,env){
  const subs=await finalSubs(env,rd.round), out=[];
  for(const id of [...new Set([...subs,...strat].map(x=>x.participant))].sort()){
   const {participant,...s}=strat.find(x=>x.participant===id)||{};
-  out.push({...(subs.find(x=>x.participant===id)||{participant:id,received_at:null,cash:null,basis:null,tries:0,items:[]}),strategy:participant?s:null,account:await accountOf(env,id)});
+  out.push({...(subs.find(x=>x.participant===id)||{participant:id,received_at:null,cash:null,basis:null,skip:false,tries:0,items:[]}),strategy:participant?s:null,account:await accountOf(env,id)});
  }
  return json({...r,visible:true,round:rd.round,status:rd.status,revealed:rd.status==="revealed",participants:out},200,env);
 }
