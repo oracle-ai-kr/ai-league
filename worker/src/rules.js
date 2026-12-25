@@ -31,13 +31,14 @@ function basisErrors(s){
  const n=[...cleanBasis(s?.basis)].length;
  return !n?["basis 필요: 무엇을 보고 정했는지 한 줄 (200자까지)"]:n>MAX_BASIS?["basis는 200자까지 (지금 "+n+"자)"]:[];
 }
-/* 3회차부터 지금 계좌의 현금이 70%를 넘으면 휴회할 수 없고, 아무것도 안 내면 순위에서 빠진다(public.js).
-   현금 비중은 현금 ÷ (현금 + 보유 종목을 산 값)으로 본다. 주가가 내려서 70%를 넘은 것은 어긴 것으로 보지 않는다. 비용과 수량 내림 때문에 0.1%p 는 봐준다. */
-export const MIN_ROUND=3, tooMuchCash=(cash,cost)=>cash/(cash+cost)>0.701;
+/* 2회차부터 지금 계좌의 현금이 70%를 넘으면 휴회할 수 없고, 아무것도 안 내면 순위에서 빠진다(public.js).
+   현금 비중은 현금 ÷ (현금 + 보유)로 보고, 보유는 산 값과 지금 값 가운데 큰 쪽을 쓴다. 산 값을 함께 보아 주가가 내려서 70%를 넘은 것은 어긴 것으로 보지 않는다.
+   지금 값을 함께 보아, 오른 종목을 목표 비중까지 줄여 산 값이 작아진 계좌를 어긴 것으로 보지 않는다. 비용과 수량 내림 때문에 0.1%p 는 봐준다. */
+export const MIN_ROUND=2, tooMuchCash=(cash,cost,value=0)=>cash/(cash+Math.max(cost,value))>0.701;
 /* 휴회: {"skip":true,"basis":"휴회 사유"}. 포트폴리오를 그대로 두므로 비중 검사는 하지 않는다. ctx.cashHeavy: 지금 계좌의 현금이 70%를 넘는지 */
 export const isSkip=s=>s?.skip===true;
 export function validateSubmission(s,ctx){
- if(isSkip(s)) return [...(s.items!==undefined||s.cash!==undefined?["휴회 제출에는 cash 와 items 를 넣지 않기"]:[]),...(ctx.round>=MIN_ROUND&&ctx.cashHeavy?["3회차부터는 현금이 70%를 넘으면 휴회할 수 없음. 30% 이상 투자하는 제출이 필요"]:[]),...basisErrors(s)];
+ if(isSkip(s)) return [...(s.items!==undefined||s.cash!==undefined?["휴회 제출에는 cash 와 items 를 넣지 않기"]:[]),...(ctx.round>=MIN_ROUND&&ctx.cashHeavy?[MIN_ROUND+"회차부터는 현금이 70%를 넘으면 휴회할 수 없음. 30% 이상 투자하는 제출이 필요"]:[]),...basisErrors(s)];
  if(s?.skip!==undefined&&s.skip!==false) return ["skip 은 true 또는 false"];
  const errs=[]; const items=Array.isArray(s?.items)?s.items:null;
  if(!items) return ["items 필요"];
@@ -66,8 +67,7 @@ export function validateSubmission(s,ctx){
  const total=items.reduce((a,i)=>a+(num(i?.weight)?i.weight:0),0)+(num(s.cash)?s.cash:0);
  if(!errs.length&&Math.abs(total-100)>0.001) errs.push("비중 합계 100% 아님");
  // 현금 상한·종목 수 검사는 제출 때만. 주 중 손절로 현금이 늘어나는 건 허용.
- // 현금 상한 확정값: 0~70%, 현금 100%는 2회차까지만, 3회차 이후 최소 30% 투자·최소 1종목
- if(ctx.round>=3&&(s.cash>70||items.length<1)) errs.push("3회차 이후 현금 70% 이하, 최소 1종목");
- if(ctx.round>2&&s.cash>=100) errs.push("현금 100%는 2회차까지");
+ // 현금 상한: 1회차 0~100%, 2회차부터 0~70%(최소 30% 투자, 최소 1종목)
+ if(ctx.round>=MIN_ROUND&&(s.cash>70||items.length<1)) errs.push(MIN_ROUND+"회차부터 현금 70% 이하, 최소 1종목");
  return [...errs,...basisErrors(s)];
 }
