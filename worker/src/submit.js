@@ -4,6 +4,22 @@ import {START_CASH} from "./pipeline.js";
 import {entryBlocks} from "./packet.js";
 import {audit,sha256Hex} from "./db.js";
 import {kindOf,openRound,ruleRound,zoned} from "./rounds.js";
+/* 검사에 쓰는 것: 명단, 막힌 종목, 보유, 직전 비중, 지금 현금. 더미 자동 제출(dummy.js)도 같은 것을 쓴다. */
+export async function contextFor(env,id,round){
+ /* 국내 리그만 연다. 미국 종목은 명단에 있어도 받지 않는다. */
+ const uni=await env.DB.prepare("SELECT ticker, blocked FROM universe_tickers WHERE market IN ('KOSPI','KOSDAQ')").all();
+ const universe=new Set(), blocked=await entryBlocks(env,round);
+ for(const t of uni.results||[]){universe.add(t.ticker); if(t.blocked) blocked.set(t.ticker,"예고·정지 종목");}
+ /* 신규인지는 실제 보유(holdings)로, 최소 변경은 직전 회차 최종 제출의 비중과 견줘 본다. 휴회는 비중이 없으니 건너뛴다. */
+ const held=await env.DB.prepare("SELECT ticker FROM holdings WHERE participant = ? AND quantity > 0").bind(id).all();
+ const prev=await env.DB.prepare(
+  "SELECT si.ticker, si.weight FROM submission_items si JOIN submissions s ON s.id = si.submission_id WHERE s.participant = ? AND s.is_final = 1 AND s.round = (SELECT MAX(round) FROM submissions WHERE participant = ? AND is_final = 1 AND skip = 0 AND round < ?)")
+  .bind(id,id,round).all();
+ const prevHoldings=new Set((held.results||[]).map(x=>x.ticker)), prevWeights=new Map((prev.results||[]).map(x=>[x.ticker,x.weight]));
+ /* 지금 계좌. 한 번도 체결된 적이 없으면 전부 현금이다. */
+ const acct=await env.DB.prepare("SELECT (SELECT cash FROM cash_balances WHERE participant=?1) AS cash,(SELECT SUM(quantity*avg_price) FROM holdings WHERE participant=?1 AND quantity>0) AS cost,(SELECT equity-cash FROM daily_valuations WHERE participant=?1 ORDER BY date DESC LIMIT 1) AS value").bind(id).first();
+ return {cashHeavy:tooMuchCash(acct?.cash??START_CASH,acct?.cost||0,acct?.cost?acct.value||0:0),round:ruleRound(round,kindOf(id)),universe,blocked,prevHoldings,prevWeights};
+}
 export async function submit(req,env,who){
  let body; try{body=await req.json()}catch{
   await audit(env,who.id,"submission_rejected",{errs:["JSON 형식 오류"]});
@@ -21,19 +37,7 @@ export async function submit(req,env,who){
  if(Date.now()>deadline){
   await audit(env,who.id,"submission_rejected",{round:roundRow.round,errs:["마감 지남"]});
   return json({ok:false,errs:["마감 지남"]},409,env);}
- /* 국내 리그만 연다. 미국 종목은 명단에 있어도 받지 않는다. */
- const uni=await env.DB.prepare("SELECT ticker, blocked FROM universe_tickers WHERE market IN ('KOSPI','KOSDAQ')").all();
- const universe=new Set(), blocked=await entryBlocks(env,roundRow.round);
- for(const t of uni.results||[]){universe.add(t.ticker); if(t.blocked) blocked.set(t.ticker,"예고·정지 종목");}
- /* 신규인지는 실제 보유(holdings)로, 최소 변경은 직전 회차 최종 제출의 비중과 견줘 본다. 휴회는 비중이 없으니 건너뛴다. */
- const held=await env.DB.prepare("SELECT ticker FROM holdings WHERE participant = ? AND quantity > 0").bind(who.id).all();
- const prev=await env.DB.prepare(
-  "SELECT si.ticker, si.weight FROM submission_items si JOIN submissions s ON s.id = si.submission_id WHERE s.participant = ? AND s.is_final = 1 AND s.round = (SELECT MAX(round) FROM submissions WHERE participant = ? AND is_final = 1 AND skip = 0 AND round < ?)")
-  .bind(who.id,who.id,roundRow.round).all();
- const prevHoldings=new Set((held.results||[]).map(x=>x.ticker)), prevWeights=new Map((prev.results||[]).map(x=>[x.ticker,x.weight]));
- /* 지금 계좌. 한 번도 체결된 적이 없으면 전부 현금이다. */
- const acct=await env.DB.prepare("SELECT (SELECT cash FROM cash_balances WHERE participant=?1) AS cash,(SELECT SUM(quantity*avg_price) FROM holdings WHERE participant=?1 AND quantity>0) AS cost").bind(who.id).first();
- const errs=validateSubmission(body,{cashHeavy:tooMuchCash(acct?.cash??START_CASH,acct?.cost||0),round:ruleRound(roundRow.round,kind),universe,blocked,prevHoldings,prevWeights});
+ const errs=validateSubmission(body,await contextFor(env,who.id,roundRow.round));
  if(errs.length){
   await audit(env,who.id,"submission_rejected",{round:roundRow.round,errs});
   return json({ok:false,errs},422,env);}
