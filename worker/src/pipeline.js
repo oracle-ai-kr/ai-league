@@ -17,9 +17,11 @@ export const equity=(state,bars)=>r4(state.cash+sum([...state.hold],([t,h])=>qty
 /* 목표 포트폴리오 체결. 체결일 종가로 평가액을 구하고 먼저 팔고 나중에 산다.
    종가에 사는 비중 = 목표 - 지정가 비중 합. 이미 가진 종목은 지금 비중이 목표보다 클 때만 줄인다.
    체결일에 거래정지인 종목은 사지도 팔지도 않고 그 종목의 조건 주문도 이번 회차에는 쓰지 않는다.
+   팔 수 없는 정지 종목을 들고 있는데 제출에서 뺐으면 그 몫을 뺀 나머지(운용 가능분)를 100%로 보고 비중을 셈한다.
    지정가로 살 돈(budget)은 여기서 정해 묶어 둔다. 비용 때문에 돈이 모자랄 때만 모든 매수를 같은 비율로 줄인다. */
 export function executeRound(state,items,orders,bars){
- const E=equity(state,bars), fills=[], buys=[], want=new Map(items.map(i=>[i.ticker,i.weight/100])), stop=t=>{const b=bars.get(t);return !b||b.missing||isHalted(b)};
+ const all=equity(state,bars), fills=[], buys=[], want=new Map(items.map(i=>[i.ticker,i.weight/100])), stop=t=>{const b=bars.get(t);return !b||b.missing||isHalted(b)};
+ const E=r4(all-sum([...state.hold].filter(([t])=>stop(t)&&!want.has(t)),([t,h])=>qty(h.u)*bars.get(t).close));
  for(const [t,h] of [...state.hold]){
   if(stop(t)) continue;
   const p=bars.get(t).close, keep=want.has(t)?units(want.get(t)*E/p):0;
@@ -42,7 +44,7 @@ export function executeRound(state,items,orders,bars){
   if(k<1) o.budget=Math.floor(o.budget*k*1e4)/1e4;
   if(units(o.budget/o.price)<1) Object.assign(o,{status:"cancelled",note:"이미 목표 비중만큼 보유"});
  }
- return {equity:E,shrink:k,fills};
+ return {equity:all,base:E,shrink:k,fills};
 }
 
 /* 조건 주문 하루치. weights: ticker → 목표 비중. 파는 수량은 보유 수량 × 주문 비중 ÷ (목표 비중 - 이미 체결된 매도 비중 합계). 손절과 목표가를 합쳐 센다. */
