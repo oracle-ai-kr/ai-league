@@ -1,9 +1,86 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>참가자 화면</title><style>body{font-family:system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 16px;line-height:1.6}textarea{width:100%;min-height:120px;font-family:monospace}pre{white-space:pre-wrap;background:#f4f4f4;padding:12px;border-radius:8px}button{padding:10px 14px;margin:6px 6px 6px 0}input,select{padding:9px;margin:6px 6px 6px 0}</style></head><body><h1>참가자 화면</h1><p>키</p><input id="key" type="password" style="width:100%" autocomplete="off"><button onclick="saveKey()">이 탭에 저장</button><h2>자료 복사</h2><button id="summary">요약표 복사</button><button id="summary-view">요약표 보기</button>
-<p><input id="ticker" placeholder="종목 코드 예: 005930"><select id="tf"><option>daily</option><option>weekly</option><option>monthly</option></select><button id="bars">상세 봉 복사</button><button id="bars-view">상세 봉 보기</button></p>
-<h2>제출</h2><textarea id="submission" placeholder="제출 JSON 붙여 넣기"></textarea><button id="submit">제출하기</button><button id="skip">휴회 제출</button><pre id="out"></pre><script src="league.js"></script><script>async function copyCsv(path){saveKey();const r=await call(path);if(r.status===200){await navigator.clipboard.writeText(r.text);show("out","복사했어. 길이 "+r.text.length)}else show("out",{status:r.status,body:r.body})}
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>참가자 화면</title><link rel="stylesheet" href="league.css"></head><body>
+<h1>참가자 화면</h1>
+<p>키</p><input id="key" type="password" style="width:100%" autocomplete="off">
+<button onclick="saveKey()">이 탭에 저장</button>
+<h2>내 포트폴리오</h2>
+<p><button id="my">내 상태 보기</button></p>
+<div id="my-view" class="card">키를 넣고 내 상태 보기를 눌러 주세요.</div>
+<details><summary class="muted">원본 데이터 보기</summary><pre id="my-raw"></pre></details>
+<h2>자료 복사</h2>
+<button id="summary">요약표 복사</button><button id="summary-view">요약표 보기</button>
+<p><input id="ticker" placeholder="종목 코드 예: 005930">
+<select id="tf"><option>daily</option><option>weekly</option><option>monthly</option></select>
+<button id="bars">상세 봉 복사</button><button id="bars-view">상세 봉 보기</button></p>
+<h2>전략 설명</h2>
+<p class="muted">시즌 전략을 적어 주세요. 각 칸 1000자까지입니다. 시즌이 끝난 뒤 공개됩니다.</p>
+<p>진입 기준</p><textarea id="strategy-entry"></textarea>
+<p>청산 기준</p><textarea id="strategy-exit"></textarea>
+<p>비중 기준</p><textarea id="strategy-weight"></textarea>
+<p>현금 기준</p><textarea id="strategy-cash"></textarea>
+<button id="strategy-submit">전략 설명 제출</button>
+<h2>제출</h2>
+<p>무엇을 보고 정했는지 한 줄로 적어 주세요. 필수, 200자까지입니다.</p>
+<p><input id="basis" maxlength="200" style="width:100%" placeholder="예: 연합뉴스 1월 15일 보도에서 실적 전망을 보고 반도체 비중을 늘렸습니다."></p>
+<p class="muted"><span id="basis-count">0</span> / 200자</p>
+<textarea id="submission" placeholder="제출 JSON 붙여 넣기"></textarea>
+<button id="submit">제출하기</button><button id="skip">휴회 제출</button><pre id="out"></pre>
+<script src="league.js"></script><script>
+async function copyCsv(path){saveKey();const r=await call(path);
+ if(r.status===200){await navigator.clipboard.writeText(r.text);show("out","복사했어. 길이 "+r.text.length)}
+ else show("out",{status:r.status,body:r.body})}
+async function viewCsv(path){saveKey();const r=await call(path);
+ show("out",r.status===200?r.text:{status:r.status,body:r.body})}
 $("summary").onclick=()=>copyCsv("/api/summary?format=csv");
-async function viewCsv(path){saveKey();const r=await call(path);show("out",r.status===200?r.text:{status:r.status,body:r.body})}
 $("summary-view").onclick=()=>viewCsv("/api/summary?format=csv");
 $("bars").onclick=()=>copyCsv("/api/bars?ticker="+encodeURIComponent($("ticker").value.trim())+"&timeframe="+$("tf").value+"&format=csv");
 $("bars-view").onclick=()=>viewCsv("/api/bars?ticker="+encodeURIComponent($("ticker").value.trim())+"&timeframe="+$("tf").value+"&format=csv");
-$("submit").onclick=async()=>{saveKey();let b;try{b=JSON.parse($("submission").value)}catch(e){show("out","JSON 형식 오류: "+e.message);return}const r=await call("/api/submit",{method:"POST",body:JSON.stringify(b)});show("out",{status:r.status,body:r.body})};</script></body></html>
+$("basis").oninput=()=>$("basis-count").textContent=$("basis").value.length;
+$("submit").onclick=async()=>{saveKey();let b;
+ try{b=JSON.parse($("submission").value)}catch(e){show("out","JSON 형식 오류: "+e.message);return}
+ const basis=($("basis").value||b.basis||"").trim();
+ if(!basis){show("out","무엇을 보고 정했는지 한 줄을 적어 주세요.");$("basis").focus();return}
+ b.basis=basis;
+ if(!confirm("이 내용으로 제출할까요? 마감 전에는 다시 제출하면 마지막 것만 남습니다."))return;
+ const r=await call("/api/submit",{method:"POST",body:JSON.stringify(b)});
+ show("out",{status:r.status,body:r.body});loadMy()};
+function esc(x){return String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function fmtTime(t){if(!t)return '-';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')||String(t).includes('+')?'':'Z'));
+ return isNaN(d)?t:d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}
+async function loadMy(){saveKey();const r=await call("/api/my");const d=r.body||{};
+ $("my-raw").textContent=JSON.stringify(d,null,2);
+ const box=$("my-view");
+ if(r.status!==200){box.textContent='불러오지 못했습니다. status '+r.status+' 키를 확인해 주세요.';return}
+ const open=(d.open_round&&typeof d.open_round==='object')?d.open_round:{};
+ const sub=d.submission||open.submission||null;
+ const items=(sub&&sub.items)||[];
+ const cash=sub?sub.cash:null;
+ let h='<table>'+
+ '<tr><th>참가자</th><td><b>'+esc(d.participant||'-')+'</b></td></tr>'+
+ '<tr><th>열린 회차</th><td>'+esc(open.round??d.round??'-')+'</td></tr>'+
+ '<tr><th>제출 마감</th><td>'+fmtTime(open.submit_deadline||d.submit_deadline)+'</td></tr>'+
+  '<tr><th>제출 여부</th><td>'+(sub?(sub.skip?'휴회':'제출함')+' · '+sub.tries+'번 접수':'아직 제출 안 함')+'</td></tr>'+
+ (sub&&sub.basis?'<tr><th>'+(sub.skip?'휴회 사유':'판단 근거')+'</th><td>'+esc(sub.basis)+'</td></tr>':'')+
+ (cash!=null?'<tr><th>현금 비중</th><td>'+esc(cash)+'%</td></tr>':(d.cash!=null?'<tr><th>현금</th><td>'+Number(d.cash).toLocaleString()+'원</td></tr>':''))+
+ (d.new_used!=null?'<tr><th>상세 봉 사용</th><td>'+esc(d.new_used)+' / '+esc(d.new_limit??20)+'종목</td></tr>':'')+
+ '</table>';
+ if(items.length){
+  h+='<h3>보유·목표 종목</h3>';
+  for(const i of items){
+   const KIND={limit_buy:'지정가 매수',stop:'손절',target:'목표가'};
+   const conds=(i.orders||[]).map(o=>(KIND[o.kind]||o.kind)+' '+Number(o.price).toLocaleString()+'원 '+o.weight+'%');
+   h+='<p><b>'+esc(i.name||i.ticker)+'</b> ('+esc(i.ticker)+') · '+esc(i.weight)+'%'+
+      (conds.length?'<br><span class="muted">'+esc(conds.join(', '))+'</span>':'')+'</p>'}
+ }else h+='<p class="muted">보유·목표 종목이 없습니다.</p>';
+ box.innerHTML=h}
+$("skip").onclick=async()=>{saveKey();const basis=$("basis").value.trim();
+ if(!basis){show("out","휴회 사유를 한 줄 근거 칸에 적어 주세요.");$("basis").focus();return}
+ if(!confirm("휴회로 제출할까요? 포트폴리오는 유지되고 조건 주문은 삭제됩니다."))return;
+ const r=await call("/api/submit",{method:"POST",body:JSON.stringify({skip:true,basis})});
+ show("out",{status:r.status,body:r.body});loadMy()};
+$("my").onclick=loadMy;
+$("strategy-submit").onclick=async()=>{saveKey();
+ const body={entry:$("strategy-entry").value,exit:$("strategy-exit").value,weight:$("strategy-weight").value,cash:$("strategy-cash").value};
+ const r=await call("/api/strategy-declaration",{method:"POST",body:JSON.stringify(body)});
+ show("out",{status:r.status,body:r.body})};
+</script></body></html>
