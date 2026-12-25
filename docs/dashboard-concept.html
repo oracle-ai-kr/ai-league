@@ -106,7 +106,7 @@ document.querySelectorAll('nav button:not(#tab-settings)').forEach(b=>b.onclick=
 function renderReceipts(body){
  document.getElementById('receipt-raw').textContent=JSON.stringify(body,null,2);
  const box=document.getElementById('receipt-body');
- const fmt=t=>{if(!t)return '-';const d=new Date(t.replace(' ','T'));return isNaN(d)?t:d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})};
+ const fmt=t=>{if(!t)return '-';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')||String(t).includes('+')?'':'Z'));return isNaN(d)?t:d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})};
  let h='';
  if(body.data_msg)h+='<p class="muted">자료: '+body.data_msg+'</p>';
  for(const r of (body.rounds||[])){
@@ -140,13 +140,18 @@ async function loadPreview(){const k=sessionStorage.getItem("league-key");
   const list=body.participants||body.results||body.rankings||[];
   if(body&&body.visible===false){box.textContent='아직 발표 전이라 서버가 미리보기 데이터를 주지 않습니다. 빌더에게 주최자 미리보기 기능을 요청해야 합니다.';return}
   if(!Array.isArray(list)||!list.length){box.textContent='표로 바꿀 참가자 항목을 찾지 못했습니다. 아래 원본 데이터를 확인해 주세요.';return}
-  box.innerHTML=list.map(x=>{
-   const name=x.participant||x.name||x.id||'';
-   const cash=x.cash??x.cash_weight??'';
-   const items=x.items||x.holdings||x.positions||[];
-   const rows=items.map(i=>'<tr><td>'+(i.ticker||i.code||'')+'</td><td>'+(i.name||'')+'</td><td>'+(i.weight??i.target_weight??'')+'</td></tr>').join('');
-   return '<p><b>'+name+'</b>'+(cash!==''?' · 현금 '+cash+'%':'')+'</p>'+
-    (rows?'<table><tr><th>종목코드</th><th>종목명</th><th>비중</th></tr>'+rows+'</table>':'<p class="muted">보유 종목 없음</p>');
+  const KIND={limit_buy:'지정가 매수',stop:'손절',target:'목표가'};
+  const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  box.innerHTML='<p class="muted">'+body.round+'회차 · '+(body.revealed?'발표됨':'발표 전')+'</p>'+list.map(x=>{
+   const items=x.items||[];
+   const rows=items.map(i=>{
+    const ords=(i.orders||[]).map(o=>(KIND[o.kind]||o.kind)+' '+Number(o.price).toLocaleString()+'원 '+o.weight+'% ('+o.status+')').join('<br>');
+    return '<tr><td><b>'+esc(i.name||i.ticker)+'</b> ('+esc(i.ticker)+')</td><td>'+i.weight+'%</td><td>'+(ords||'-')+'</td>'+
+     '<td>'+esc([i.entry_type,i.weight_reason,i.exit_plan].filter(Boolean).join(' · ')||'-')+'</td></tr>'}).join('');
+   const st=x.strategy?'<p class="muted">전략: '+esc([x.strategy.entry,x.strategy.exit,x.strategy.weight,x.strategy.cash].filter(Boolean).join(' · '))+'</p>':'';
+   const acct=x.account&&x.account.equity!=null?'<p class="muted">평가액 '+Number(x.account.equity).toLocaleString()+'원 · 현금 '+Number(x.account.cash).toLocaleString()+'원</p>':'';
+   return '<p><b>'+esc(x.participant)+'</b> · 현금 '+x.cash+'% · 접수 '+x.tries+'번</p>'+acct+st+
+    (rows?'<table><tr><th>종목</th><th>비중</th><th>조건 주문</th><th>이유·계획</th></tr>'+rows+'</table>':'<p class="muted">보유 종목 없음</p>');
   }).join('');
  }catch(e){box.textContent='서버에 연결하지 못했습니다.'}}
 document.getElementById('preview-load').onclick=loadPreview;
