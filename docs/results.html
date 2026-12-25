@@ -28,19 +28,11 @@ fetch(API+"/api/public/results").then(r=>r.json()).then(d=>{
    for(const h of s.holdings){const tr=document.createElement("tr");
     [h.name+" ("+h.ticker+")",h.quantity,won(h.close),pct(h.weight)].forEach(x=>tr.append(el("td",String(x))));t.append(tr)}
    card.append(t)}else card.append(el("p","보유 종목 없음","muted"));
-  if(s.submission&&s.submission.items)for(const i of s.submission.items){
-   const box=el("div",null,"card");
-   box.append(el("p",i.ticker+" · 목표 비중 "+i.weight+"%"+(i.entry_type?" · 진입 방식 "+i.entry_type:""),"name"));
-   if(i.weight_reason)box.append(el("p","비중 이유: "+i.weight_reason));
-   if(i.exit_plan)box.append(el("p","청산 계획: "+i.exit_plan));
-   const KIND={limit_buy:"지정가 매수",stop:"손절",target:"목표가"};
-   const STATUS={waiting:"대기",active:"살아 있음",filled:"체결",cancelled:"취소",expired:"기간 끝"};
-   if(i.orders&&i.orders.length){const t=document.createElement("table");
-    const head=document.createElement("tr");["주문","가격","비중","상태"].forEach(x=>head.append(el("th",x)));t.append(head);
-    for(const o of i.orders){const tr=document.createElement("tr");
-     [KIND[o.kind]||o.kind,won(o.price_now??o.price),o.weight+"%",STATUS[o.status]||o.status].forEach(x=>tr.append(el("td",String(x))));t.append(tr)}
-    box.append(t)}else box.append(el("p","조건 주문 없음","muted"));
-   card.append(box)}
+  card.append(el("p","최대 낙폭 "+pct(s.max_drawdown)+" · 회전율 "+pct(s.turnover)+" · 평균 현금 비중 "+pct(s.avg_cash_weight),"muted"));
+  if(s.submission){
+   if(s.submission.skip)card.append(el("p","휴회"+(s.submission.basis?" · "+s.submission.basis:"")));
+   else if(s.submission.basis)card.append(el("p","판단 근거: "+s.submission.basis));
+  }else card.append(el("p","미제출","muted"));
   list.append(card);draw(cv,s.history);
  }
 }).catch(()=>{document.getElementById("meta").textContent="연결 실패. 잠시 뒤 다시 열어 주세요."});
