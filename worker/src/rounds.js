@@ -7,3 +7,5 @@ export const openRound=(env,kind)=>env.DB.prepare("SELECT round,submit_deadline 
 /* 시각에 시간대가 붙은 값만 읽는다(UTC Z 또는 +09:00 꼴). 없으면 NaN */
 export const zoned=s=>/(Z|[+-]\d{2}:?\d{2})$/i.test(String(s||"").trim())?Date.parse(String(s).trim()):NaN;
 export const kstDate=ms=>new Date(ms+9*3600e3).toISOString().slice(0,10);
+/* 그 날이 든 주의 금요일(금요일이면 그날) */
+export const fridayOf=d=>{const t=Date.parse(d+"T00:00:00Z");return new Date(t+(12-new Date(t).getUTCDay())%7*864e5).toISOString().slice(0,10)};
