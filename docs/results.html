@@ -19,7 +19,7 @@ fetch(API+"/api/public/results").then(r=>r.json()).then(d=>{
  meta.textContent=d.round+"회차 · 기준 날짜 "+d.as_of+" · 시작 자금 "+won(d.start_cash);
  for(const s of d.standings){
   const card=el("div",null,"card");
-  card.append(el("span",s.rank+"위 ","rank"),el("span",NAMES[s.participant]||s.participant,"name"));
+  card.append(el("span",s.rule_unmet?"규칙 미충족 ":s.rank+"위 ","rank"),el("span",NAMES[s.participant]||s.participant,"name"));
   const ret=el("p","수익률 "+pct(s.return)+" · 평가액 "+won(s.equity),s.return>=0?"up":"down");card.append(ret);
   card.append(el("p","현금 "+pct(s.cash_weight)+" · 지금 투자 비중 "+pct(s.invested)+" · 체결일 투자 비중 "+pct(s.invested_at_execution),"muted"));
   const cv=document.createElement("canvas");card.append(cv);
