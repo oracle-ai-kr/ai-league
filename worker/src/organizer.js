@@ -13,7 +13,7 @@ export async function organizerView(req,env){
  const rd=q===null?await env.DB.prepare("SELECT round,status,kind FROM rounds WHERE status='revealed' AND kind='real' ORDER BY round DESC LIMIT 1").first()
   :await env.DB.prepare("SELECT round,status,kind FROM rounds WHERE round=?").bind(Number.isInteger(n)?n:-1).first();
  if(!rd||rd.status!=="revealed") return json({visible:false,reason:q!==null&&!rd?"없는 회차":"발표 전"},200,env);
- const subs=await all(env.DB.prepare("SELECT id,participant,cash,received_at FROM submissions WHERE round=? AND is_final=1 ORDER BY participant").bind(rd.round));
+ const subs=await all(env.DB.prepare("SELECT id,participant,cash,basis,received_at FROM submissions WHERE round=? AND is_final=1 ORDER BY participant").bind(rd.round));
  const inRound="submission_id IN (SELECT id FROM submissions WHERE round=?1 AND is_final=1)";
  const items=group(await all(env.DB.prepare("SELECT submission_id,ticker,weight,entry_type,exit_plan,weight_reason FROM submission_items WHERE "+inRound).bind(rd.round)),"submission_id");
  const orders=group(await all(env.DB.prepare("SELECT submission_id,ticker,seq,kind,price,weight,price_now,status,note FROM submission_orders WHERE "+inRound+" ORDER BY ticker,seq").bind(rd.round)),"submission_id");
@@ -24,7 +24,7 @@ export async function organizerView(req,env){
   /* 실제 투자 비중: 체결일 종가 뒤와 가장 최근 */
   const v=await all(env.DB.prepare("SELECT date,equity,cash FROM daily_valuations WHERE participant=? ORDER BY date").bind(s.participant));
   const inv=x=>x&&{date:x.date,equity:x.equity,cash:x.cash,invested:x.equity>0?r4(1-x.cash/x.equity):null};
-  out.push({participant:s.participant,cash:s.cash,received_at:s.received_at,items:(items.get(s.id)||[]).map(i=>({...i,orders:(orders.get(s.id)||[]).filter(o=>o.ticker===i.ticker).map(({ticker,...o})=>o)})),
+  out.push({participant:s.participant,cash:s.cash,basis:s.basis,received_at:s.received_at,items:(items.get(s.id)||[]).map(i=>({...i,orders:(orders.get(s.id)||[]).filter(o=>o.ticker===i.ticker).map(({ticker,...o})=>o)})),
    executions:mine,at_execution:inv(v.find(x=>x.date===day))||null,latest:inv(v[v.length-1])||null});
  }
  const strat=(await all(env.DB.prepare("SELECT participant,entry,exit,weight,cash FROM strategy_declarations"))).filter(x=>kindOf(x.participant)===rd.kind);
@@ -84,7 +84,7 @@ export async function decideEvent(req,env,who){
 /* 그 회차의 최종 제출 내용. who 를 주면 그 사람 것만. cash 와 weight 는 %, 주문은 종목 안에 넣는다. */
 export async function finalSubs(env,round,who=null){
  const q=(cols,from,order)=>all(env.DB.prepare("SELECT "+cols+" FROM submissions s "+from+" WHERE s.round=?1 AND s.is_final=1 AND (?2 IS NULL OR s.participant=?2) ORDER BY "+order).bind(round,who));
- const subs=await q("s.id,s.participant,s.received_at,s.cash,(SELECT COUNT(*) FROM submissions t WHERE t.round=s.round AND t.participant=s.participant) AS tries","","s.participant");
+ const subs=await q("s.id,s.participant,s.received_at,s.cash,s.basis,(SELECT COUNT(*) FROM submissions t WHERE t.round=s.round AND t.participant=s.participant) AS tries","","s.participant");
  const items=group(await q("i.submission_id,i.ticker,u.name,i.weight,i.entry_type,i.exit_plan,i.weight_reason","JOIN submission_items i ON i.submission_id=s.id LEFT JOIN universe_tickers u ON u.ticker=i.ticker","i.rowid"),"submission_id");
  const orders=group(await q("o.submission_id,o.ticker,o.seq,o.kind,o.price,o.price_now,o.weight,o.status,o.note","JOIN submission_orders o ON o.submission_id=s.id","o.ticker,o.seq"),"submission_id");
  return subs.map(({id,...s})=>({...s,items:(items.get(id)||[]).map(i=>({...i,orders:(orders.get(id)||[]).filter(o=>o.ticker===i.ticker).map(({ticker,...o})=>o)}))}));
