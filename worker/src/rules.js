@@ -1,5 +1,5 @@
 // 회차·마감·신규 여부는 서버가 정한다. 클라이언트 body 값을 믿지 않는다.
-// ctx: {round, universe:Set(국내 명단), blocked:Set, prevHoldings:Set, prevWeights:Map}
+// ctx: {round, universe:Set(국내 명단), blocked:Map(종목 → 신규 편입을 막는 까닭), prevHoldings:Set, prevWeights:Map}
 export const ORDER_KINDS=["limit_buy","stop","target"], MAX_SIDE=3, MAX_BASIS=200;
 /* 한 줄 근거: 줄바꿈과 겹친 빈칸은 한 칸으로 */
 export const cleanBasis=v=>typeof v==="string"?v.replace(/\s+/g," ").trim():"";
@@ -26,7 +26,19 @@ function orderErrors(i){
  for(let j=1;j<seq.length;j++) if(!(Math.max(...P(seq[j-1][1]))<Math.min(...P(seq[j][1])))) errs.push("가격 순서 오류("+seq[j-1][0]+"<"+seq[j][0]+"): "+t);
  return errs;
 }
+/* 한 줄 근거는 필수. 현금 100%와 휴회도 받는다. */
+function basisErrors(s){
+ const n=[...cleanBasis(s?.basis)].length;
+ return !n?["basis 필요: 무엇을 보고 정했는지 한 줄 (200자까지)"]:n>MAX_BASIS?["basis는 200자까지 (지금 "+n+"자)"]:[];
+}
+/* 3회차부터 지금 계좌의 현금이 70%를 넘으면 휴회할 수 없고, 아무것도 안 내면 순위에서 빠진다(public.js).
+   현금 비중은 현금 ÷ (현금 + 보유 종목을 산 값)으로 본다. 주가가 내려서 70%를 넘은 것은 어긴 것으로 보지 않는다. 비용과 수량 내림 때문에 0.1%p 는 봐준다. */
+export const MIN_ROUND=3, tooMuchCash=(cash,cost)=>cash/(cash+cost)>0.701;
+/* 휴회: {"skip":true,"basis":"휴회 사유"}. 포트폴리오를 그대로 두므로 비중 검사는 하지 않는다. ctx.cashHeavy: 지금 계좌의 현금이 70%를 넘는지 */
+export const isSkip=s=>s?.skip===true;
 export function validateSubmission(s,ctx){
+ if(isSkip(s)) return [...(s.items!==undefined||s.cash!==undefined?["휴회 제출에는 cash 와 items 를 넣지 않기"]:[]),...(ctx.round>=MIN_ROUND&&ctx.cashHeavy?["3회차부터는 현금이 70%를 넘으면 휴회할 수 없음. 30% 이상 투자하는 제출이 필요"]:[]),...basisErrors(s)];
+ if(s?.skip!==undefined&&s.skip!==false) return ["skip 은 true 또는 false"];
  const errs=[]; const items=Array.isArray(s?.items)?s.items:null;
  if(!items) return ["items 필요"];
  if(!num(s.cash)||s.cash<0||s.cash>100) errs.push("cash는 0~100 숫자");
@@ -45,7 +57,7 @@ export function validateSubmission(s,ctx){
    if(diff>0.0001&&diff<1) errs.push("최소 변경 1%p: "+i.ticker);
   }
   if(isNew&&num(i.weight)&&i.weight<3) errs.push("신규 편입 최소 3%: "+i.ticker);
-  if(isNew&&ctx.blocked.has(i.ticker)) errs.push("예고·정지 종목 신규 편입 금지: "+i.ticker);
+  if(isNew&&ctx.blocked.has(i.ticker)) errs.push("신규 편입 금지("+ctx.blocked.get(i.ticker)+"): "+i.ticker);
   errs.push(...orderErrors(i));
   if(i.entry_type!==undefined&&!["돌파","눌림","역추세","기타"].includes(i.entry_type)) errs.push("entry_type 값 오류: "+i.ticker);
   for(const k of ["exit_plan","weight_reason"]) if(i[k]!==undefined&&(typeof i[k]!=="string"||i[k].length>200)) errs.push(k+"는 한 줄 문자열: "+i.ticker);
@@ -57,9 +69,5 @@ export function validateSubmission(s,ctx){
  // 현금 상한 확정값: 0~70%, 현금 100%는 2회차까지만, 3회차 이후 최소 30% 투자·최소 1종목
  if(ctx.round>=3&&(s.cash>70||items.length<1)) errs.push("3회차 이후 현금 70% 이하, 최소 1종목");
  if(ctx.round>2&&s.cash>=100) errs.push("현금 100%는 2회차까지");
- // 한 줄 근거는 필수. 현금 100%여도 받는다.
- const basis=[...cleanBasis(s.basis)].length;
- if(!basis) errs.push("basis 필요: 무엇을 보고 정했는지 한 줄 (200자까지)");
- else if(basis>MAX_BASIS) errs.push("basis는 200자까지 (지금 "+basis+"자)");
- return errs;
+ return [...errs,...basisErrors(s)];
 }
