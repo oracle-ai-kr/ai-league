@@ -12,6 +12,13 @@
 <p><input id="ticker" placeholder="종목 코드 예: 005930">
 <select id="tf"><option>daily</option><option>weekly</option><option>monthly</option></select>
 <button id="bars">상세 봉 복사</button><button id="bars-view">상세 봉 보기</button></p>
+<h2>전략 설명</h2>
+<p class="muted">시즌 전략을 적어 주세요. 각 칸 1000자까지입니다.</p>
+<p>진입 기준</p><textarea id="strategy-entry"></textarea>
+<p>청산 기준</p><textarea id="strategy-exit"></textarea>
+<p>비중 기준</p><textarea id="strategy-weight"></textarea>
+<p>현금 기준</p><textarea id="strategy-cash"></textarea>
+<button id="strategy-submit">전략 설명 제출</button>
 <h2>제출</h2>
 <textarea id="submission" placeholder="제출 JSON 붙여 넣기"></textarea>
 <button id="submit">제출하기</button><pre id="out"></pre>
@@ -31,7 +38,7 @@ $("submit").onclick=async()=>{saveKey();let b;
  const r=await call("/api/submit",{method:"POST",body:JSON.stringify(b)});
  show("out",{status:r.status,body:r.body});loadMy()};
 function esc(x){return String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function fmtTime(t){if(!t)return '-';const d=new Date(String(t).replace(' ','T'));
+function fmtTime(t){if(!t)return '-';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')||String(t).includes('+')?'':'Z'));
  return isNaN(d)?t:d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}
 async function loadMy(){saveKey();const r=await call("/api/my");const d=r.body||{};
  $("my-raw").textContent=JSON.stringify(d,null,2);
@@ -46,19 +53,23 @@ async function loadMy(){saveKey();const r=await call("/api/my");const d=r.body||
  '<tr><th>열린 회차</th><td>'+esc(open.round??d.round??(typeof d.open_round==='number'?d.open_round:'-'))+'</td></tr>'+
  '<tr><th>제출 마감</th><td>'+fmtTime(d.deadline||d.submit_deadline||open.submit_deadline||open.deadline)+'</td></tr>'+
  '<tr><th>제출 여부</th><td>'+(d.submitted||open.submitted||sub?'제출함':'아직 제출 안 함')+
-   (d.tries!=null?' · '+d.tries+'번 접수':'')+'</td></tr>'+
- (cash!=null?'<tr><th>현금 비중</th><td>'+esc(cash)+'%</td></tr>':'')+
- (d.bars_used!=null?'<tr><th>상세 봉 사용</th><td>'+esc(d.bars_used)+' / 20종목</td></tr>':'')+
+   (sub&&sub.tries!=null?' · '+sub.tries+'번 접수':'')+'</td></tr>'+
+ (sub&&cash!=null?'<tr><th>현금 비중</th><td>'+esc(cash)+'%</td></tr>':(!sub&&d.cash!=null?'<tr><th>현금</th><td>'+Number(d.cash).toLocaleString()+'원</td></tr>':''))+
+ (d.new_used!=null?'<tr><th>상세 봉 사용</th><td>'+esc(d.new_used)+' / '+esc(d.new_limit??20)+'종목</td></tr>':'')+
  '</table>';
  if(items.length){
   h+='<h3>보유·목표 종목</h3><table><tr><th>종목</th><th>비중</th><th>조건 주문</th></tr>';
   for(const i of items){
-   const conds=[...(i.buy_orders||i.conditional_buys||[]).map(o=>'매수 '+(o.price??o.trigger_price??o.condition??'')),
-                ...(i.sell_orders||i.conditional_sells||[]).map(o=>'매도 '+(o.price??o.trigger_price??o.condition??''))];
+   const KIND={limit_buy:'지정가 매수',stop:'손절',target:'목표가'};
+   const conds=(i.orders||[]).map(o=>(KIND[o.kind]||o.kind)+' '+Number(o.price).toLocaleString()+'원 '+o.weight+'%');
    h+='<tr><td><b>'+esc(i.name||i.ticker||'')+'</b>'+(i.name&&i.ticker?' ('+esc(i.ticker)+')':'')+
       '</td><td>'+esc(i.weight??i.target_weight??'-')+'%</td><td>'+esc(conds.join(', ')||'-')+'</td></tr>'}
   h+='</table>';
  }else h+='<p class="muted">보유·목표 종목이 없습니다.</p>';
  box.innerHTML=h}
 $("my").onclick=loadMy;
+$("strategy-submit").onclick=async()=>{saveKey();
+ const body={entry:$("strategy-entry").value,exit:$("strategy-exit").value,weight:$("strategy-weight").value,cash:$("strategy-cash").value};
+ const r=await call("/api/strategy-declaration",{method:"POST",body:JSON.stringify(body)});
+ show("out",{status:r.status,body:r.body})};
 </script></body></html>
