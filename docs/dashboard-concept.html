@@ -1,5 +1,6 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>주최자 관측 대시보드</title><style>
+[hidden]{display:none!important}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#eef2f7;color:#101828}
 body.dark{background:#0b1220;color:#e6edf7}
 header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:#0d2b52;color:#fff;position:sticky;top:0;z-index:2}
@@ -24,6 +25,7 @@ body.dark .donut i{background:#101c31}
 .tag{font-size:12px;padding:2px 7px;border-radius:99px;background:#fee4e2;color:#b42318}.tag.sell{background:#dbeafe;color:#175cd3}
 tr.dummy{color:#667085;background:#f2f4f7}body.dark tr.dummy{background:#16233a}.dummy-card{color:#667085;background:#f2f4f7}body.dark .dummy-card{background:#16233a}.insight li{margin:10px 0}.muted{color:#667085;font-size:13px}
 main{grid-template-columns:minmax(0,1fr)}.scroll{overflow-x:auto}.scroll table{width:auto;min-width:100%}.scroll td,.scroll th{white-space:nowrap}.scroll td.wrap{white-space:normal;min-width:220px}select{padding:9px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:inherit;font:inherit}body.dark select{background:#13233f;border-color:#29405f}.bad{color:#d92d20;font-weight:700}
+.legend span{display:inline-block;margin:0 12px 4px 0;white-space:nowrap}
 @media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}.grid,.grid2{grid-template-columns:1fr}header span{display:none}}
 </style></head><body>
 <header><div><b>주최자 관측 대시보드</b><span>미발표 정보 포함 · 주최자 전용</span></div><button id="theme">어둡게</button></header>
@@ -73,8 +75,8 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const isDummyId=id=>String(id||'').startsWith('dummy-');
 const isDummy=x=>isDummyId(x&&(x.participant||x.id))||!!(x&&(x.is_dummy||x.dummy));
 const displayName=x=>{const id=(x&&(x.participant||x.id))||x;return NAMES[id]||(x&&x.name)||id||'-'};
-const pct=x=>x==null||x===''?'-':(Number(x)*100).toFixed(2)+'%'; // 소수로 오는 값(순위표, 산 자리)
-const per=x=>x==null||x===''?'-':Number(Number(x).toFixed(2))+'%'; // 이미 % 인 값(목표와 실제 비중)
+const pct=x=>x==null||x===''?'-':(Number(x)*100).toFixed(2)+'%';
+const per=x=>x==null||x===''?'-':Number(Number(x).toFixed(2))+'%';
 const when=t=>{if(!t)return '-';const d=new Date(String(t).replace(' ','T')+(/Z|\+/.test(String(t))?'':'Z'));return isNaN(d)?String(t):d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})};
 const won=x=>x==null||x===''?'-':Math.round(Number(x)).toLocaleString()+'원';
 const rankLabel=s=>isDummy(s)?'더미'+(s.rule_unmet?' · 규칙 미충족':''):(s.rule_unmet?'규칙 미충족':(s.rank!=null?s.rank+'위':'-'));
@@ -103,18 +105,67 @@ function renderReceipts(body){
    ((d.blocked||[]).map(x=>esc(x.ticker)+' '+per(x.weight)+' · '+esc(x.reason)).join('<br>')||'-')+'</td></tr>').join('')+'</table>';
  }
  box.innerHTML=h||'표시할 회차가 없습니다.'}
-
 const KINDS={close:'체결일 종가',limit_buy:'지정가 매수',stop:'손절',target:'목표가'};
 const STATES={waiting:'체결 전',active:'살아 있음',filled:'체결',cancelled:'취소',expired:'기간 끝'};
 const nameTag=p=>'<b>'+esc(displayName(p))+'</b>'+(isDummy(p)?' · 더미':'');
 let SEASON=null;
 const pick=(id,opts,val)=>'<p><select id="'+id+'">'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(String(o[0])===String(val)?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></p>';
+const COLORS={muse:'#155eef',duet:'#12b76a',pickle:'#f79009',gemini:'#6941c6',dots:'#d92d20'};
+const colorOf=s=>isDummy(s)?'#98a2b3':(COLORS[s.participant]||'#101828');
+function drawSeasonChart(list,startCash){
+ const cv=document.getElementById('season-chart'),legend=document.getElementById('season-chart-legend');
+ if(!cv)return;
+ const series=list.map(s=>({s,pts:(s.history||[]).filter(x=>Array.isArray(x)&&x[0]!=null&&isFinite(Number(x[1]))).map(x=>[String(x[0]),Number(x[1])])})).filter(x=>x.pts.length);
+ if(!series.length){cv.hidden=true;if(legend)legend.textContent='자산 변화 기록이 아직 없습니다.';return}
+ if(legend)legend.innerHTML=series.map(x=>'<span><i class="dot" style="background:'+colorOf(x.s)+'"></i>'+esc(displayName(x.s))+(isDummy(x.s)?' · 더미':'')+'</span>').join('');
+ const dates=[...new Set(series.flatMap(x=>x.pts.map(p=>p[0])))].sort();
+ const vals=series.flatMap(x=>x.pts.map(p=>p[1]));
+ if(startCash!=null&&isFinite(Number(startCash)))vals.push(Number(startCash));
+ let min=Math.min(...vals),max=Math.max(...vals);const pad=((max-min)||100000)*0.08;min-=pad;max+=pad;
+ const w=cv.offsetWidth||800,h=220;cv.width=w*2;cv.height=h*2;
+ const c=cv.getContext('2d');c.scale(2,2);
+ const dark=document.body.classList.contains('dark');
+ const L=68,R=14,T=14,B=30,X=d=>L+(dates.length<2?(w-L-R)/2:dates.indexOf(d)/(dates.length-1)*(w-L-R)),Y=v=>T+(max-v)/(max-min)*(h-T-B);
+ c.font='12px system-ui,sans-serif';c.fillStyle=dark?'#93a4bd':'#667085';c.strokeStyle=dark?'#22385c':'#e4e7ec';c.lineWidth=1;
+ for(const v of [max-pad,min+pad]){c.beginPath();c.moveTo(L,Y(v));c.lineTo(w-R,Y(v));c.stroke();c.textAlign='right';c.fillText(Math.round(v/10000).toLocaleString()+'만원',L-6,Y(v)+4)}
+ if(startCash!=null&&isFinite(Number(startCash))){c.setLineDash([3,4]);c.beginPath();c.moveTo(L,Y(Number(startCash)));c.lineTo(w-R,Y(Number(startCash)));c.stroke();c.setLineDash([])}
+ c.textAlign='left';c.fillText(dates[0].slice(5),L,h-8);
+ c.textAlign='right';c.fillText(dates[dates.length-1].slice(5),w-R,h-8);
+ for(const x of series){
+  c.beginPath();c.strokeStyle=colorOf(x.s);c.lineWidth=isDummy(x.s)?1.5:2.5;c.setLineDash(isDummy(x.s)?[5,4]:[]);
+  x.pts.forEach((p,i)=>{const px=X(p[0]),py=Y(p[1]);i?c.lineTo(px,py):c.moveTo(px,py)});
+  c.stroke();c.setLineDash([]);
+  if(x.pts.length===1){c.beginPath();c.fillStyle=colorOf(x.s);c.arc(X(x.pts[0][0]),Y(x.pts[0][1]),3,0,7);c.fill()}
+ }
+}
 function renderSeason(body){
  SEASON=body;document.getElementById('season-raw').textContent=JSON.stringify(body,null,2);
  const list=body.standings||[];
- document.getElementById('season-overview-body').innerHTML=!list.length?'아직 체결된 회차가 없습니다. 첫 체결 뒤 순위와 수익률이 나옵니다.':
-  '<p class="muted">'+body.round+'회차 · 기준 날짜 '+esc(body.as_of)+(body.kind==='test'?' · 연습':'')+'</p><div class="scroll"><table><tr><th>순위</th><th>AI</th><th>수익률</th><th>평가액</th><th>현금</th><th>보유</th></tr>'+
-  list.map(s=>'<tr'+(isDummy(s)?' class="dummy"':'')+'><td><b>'+rankLabel(s)+'</b></td><td><b>'+esc(displayName(s))+'</b></td><td class="'+(s.return>=0?'up':'down')+'">'+pct(s.return)+'</td><td>'+won(s.equity)+'</td><td>'+pct(s.cash_weight)+'</td><td>'+((s.holdings||[]).map(x=>esc(x.name||x.ticker)+' '+pct(x.weight)).join('<br>')||'-')+'</td></tr>').join('')+'</table></div>';
+ const box=document.getElementById('season-overview-body');
+ if(!list.length){box.innerHTML='아직 체결된 회차가 없습니다. 첫 체결 뒤 순위와 수익률이 나옵니다.'}
+ else{
+  const ai=list.filter(s=>!isDummy(s));
+  const nums=(rows,key)=>rows.map(s=>Number(s[key])).filter(v=>isFinite(v));
+  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  const rets=ai.filter(s=>s.return!=null&&isFinite(Number(s.return)));
+  const best=rets.length?rets.reduce((a,b)=>Number(b.return)>Number(a.return)?b:a):null;
+  const worst=rets.length?rets.reduce((a,b)=>Number(b.return)<Number(a.return)?b:a):null;
+  const avgRet=avg(nums(rets,'return')),avgDd=avg(nums(ai,'max_drawdown')),avgEq=avg(nums(ai,'equity'));
+  const cls=v=>v==null?'':(v>=0?'up':'down');
+  const kpi=(label,value,sub,c)=>'<div class="card kpi"><small>'+label+'</small><div class="'+(c||'')+'">'+value+'</div>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div>';
+  box.innerHTML='<p class="muted">'+body.round+'회차 · 기준 날짜 '+esc(body.as_of)+(body.kind==='test'?' · 연습':'')+' · 주요 수치는 더미를 뺀 참가자 '+ai.length+'명 기준</p>'+
+   '<div class="kpis">'+
+   kpi('평균 수익률',pct(avgRet),'',cls(avgRet))+
+   kpi('최고 수익률',best?pct(best.return):'-',best?displayName(best):'',best?cls(Number(best.return)):'')+
+   kpi('최저 수익률',worst?pct(worst.return):'-',worst?displayName(worst):'',worst?cls(Number(worst.return)):'')+
+   kpi('평균 최대 낙폭',pct(avgDd),'','')+
+   kpi('평균 평가액',won(avgEq),'','')+
+   '</div>'+
+   '<h2 style="margin:16px 0 4px">자산 변화</h2><canvas id="season-chart"></canvas><p class="muted legend" id="season-chart-legend"></p>'+
+   '<div class="scroll"><table><tr><th>순위</th><th>AI</th><th>수익률</th><th>평가액</th><th>현금</th><th>보유</th></tr>'+
+   list.map(s=>'<tr'+(isDummy(s)?' class="dummy"':'')+'><td><b>'+rankLabel(s)+'</b></td><td><b>'+esc(displayName(s))+'</b></td><td class="'+(s.return>=0?'up':'down')+'">'+pct(s.return)+'</td><td>'+won(s.equity)+'</td><td>'+pct(s.cash_weight)+'</td><td>'+((s.holdings||[]).map(x=>esc(x.name||x.ticker)+' '+pct(x.weight)).join('<br>')||'-')+'</td></tr>').join('')+'</table></div>';
+  drawSeasonChart(list,body.start_cash);
+ }
  renderDetail();renderPortfolio();renderTiming();renderInsight();
 }
 /* AI별: 회차마다 목표 → 체결일 실제 → 회차 끝 실제 */
