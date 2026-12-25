@@ -1,6 +1,8 @@
 // 회차·마감·신규 여부는 서버가 정한다. 클라이언트 body 값을 믿지 않는다.
 // ctx: {round, universe:Set(국내 명단), blocked:Set, prevHoldings:Set, prevWeights:Map}
-export const ORDER_KINDS=["limit_buy","stop","target"], MAX_SIDE=3;
+export const ORDER_KINDS=["limit_buy","stop","target"], MAX_SIDE=3, MAX_BASIS=200;
+/* 한 줄 근거: 줄바꿈과 겹친 빈칸은 한 칸으로 */
+export const cleanBasis=v=>typeof v==="string"?v.replace(/\s+/g," ").trim():"";
 const num=v=>typeof v==="number"&&Number.isFinite(v), sum=a=>a.reduce((s,o)=>s+o.weight,0);
 /* 조건 주문: 지정가 매수 3개까지, 손절과 목표가를 합쳐 3개까지. 비중은 목표 비중과 같은 단위(%). */
 function orderErrors(i){
@@ -55,5 +57,9 @@ export function validateSubmission(s,ctx){
  // 현금 상한 확정값: 0~70%, 현금 100%는 2회차까지만, 3회차 이후 최소 30% 투자·최소 1종목
  if(ctx.round>=3&&(s.cash>70||items.length<1)) errs.push("3회차 이후 현금 70% 이하, 최소 1종목");
  if(ctx.round>2&&s.cash>=100) errs.push("현금 100%는 2회차까지");
+ // 한 줄 근거는 필수. 현금 100%여도 받는다.
+ const basis=[...cleanBasis(s.basis)].length;
+ if(!basis) errs.push("basis 필요: 무엇을 보고 정했는지 한 줄 (200자까지)");
+ else if(basis>MAX_BASIS) errs.push("basis는 200자까지 (지금 "+basis+"자)");
  return errs;
 }
