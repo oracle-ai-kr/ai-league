@@ -90,7 +90,9 @@ fetch("https://ai-league-api.cheaheechang.workers.dev/api/public/results").then(
  for(const s of d.standings){
   h+='<tr><td><b>'+s.rank+'위</b></td><td><b>'+(NAMES[s.participant]||s.participant)+'</b></td>'+
   '<td class="'+(s.return>=0?'up':'down')+'">'+pct(s.return)+'</td><td>'+won(s.equity)+'</td><td>'+pct(s.cash_weight)+'</td>'+
-  '<td>'+(s.holdings||[]).map(x=>esc(x.name)+' '+pct(x.weight)).join('<br>')+((s.submission&&s.submission.basis)?'<br><span class="muted">'+esc(s.submission.basis)+'</span>':'')+'</td></tr>'}
+  '<td>'+(s.holdings||[]).map(x=>esc(x.name)+' '+pct(x.weight)).join('<br>')+
+  '<br><span class="muted">최대 낙폭 '+pct(s.max_drawdown)+' · 회전율 '+pct(s.turnover)+' · 평균 현금 '+pct(s.avg_cash_weight)+'</span>'+
+  (s.submission?(s.submission.skip?'<br><span class="muted">휴회'+(s.submission.basis?' · '+esc(s.submission.basis):'')+'</span>':(s.submission.basis?'<br><span class="muted">'+esc(s.submission.basis)+'</span>':'')):'<br><span class="muted">미제출</span>')+'</td></tr>'}
  box.innerHTML=h+'</table>';
 }).catch(()=>{document.getElementById('public-body').textContent='연결 실패. 잠시 뒤 다시 열어 주세요.'});
 </script></body></html>
