@@ -1,4 +1,4 @@
-/* 주최자 화면용 주소. 제출 내용은 발표(revealed) 뒤에만 보인다. 그 전에는 누가 냈는지와 셈이 어디까지 갔는지만 보인다. */
+/* 주최자 화면용 주소. 발표(revealed) 전 제출 내용은 /api/organizer/results(public.js 의 previewResults)에서 주최자 키로만 보인다. */
 import {json} from "./http.js";
 import {audit} from "./db.js";
 import {kindOf,kindOfRound,zoned,kstDate} from "./rounds.js";
@@ -81,14 +81,27 @@ export async function decideEvent(req,env,who){
  await audit(env,who.id,"event_decided",{ticker:b.ticker,date:b.date,decision:b.decision,ratio:b.decision==="split"?b.ratio:null,reason:b.reason.trim()}); return json({ok:true},200,env);
 }
 
-/* 참가자 본인 것: 현금, 보유 종목, 살아 있는 주문 */
+/* 그 회차의 최종 제출 내용. who 를 주면 그 사람 것만. cash 와 weight 는 %, 주문은 종목 안에 넣는다. */
+export async function finalSubs(env,round,who=null){
+ const q=(cols,from,order)=>all(env.DB.prepare("SELECT "+cols+" FROM submissions s "+from+" WHERE s.round=?1 AND s.is_final=1 AND (?2 IS NULL OR s.participant=?2) ORDER BY "+order).bind(round,who));
+ const subs=await q("s.id,s.participant,s.received_at,s.cash,(SELECT COUNT(*) FROM submissions t WHERE t.round=s.round AND t.participant=s.participant) AS tries","","s.participant");
+ const items=group(await q("i.submission_id,i.ticker,u.name,i.weight,i.entry_type,i.exit_plan,i.weight_reason","JOIN submission_items i ON i.submission_id=s.id LEFT JOIN universe_tickers u ON u.ticker=i.ticker","i.rowid"),"submission_id");
+ const orders=group(await q("o.submission_id,o.ticker,o.seq,o.kind,o.price,o.price_now,o.weight,o.status,o.note","JOIN submission_orders o ON o.submission_id=s.id","o.ticker,o.seq"),"submission_id");
+ return subs.map(({id,...s})=>({...s,items:(items.get(id)||[]).map(i=>({...i,orders:(orders.get(id)||[]).filter(o=>o.ticker===i.ticker).map(({ticker,...o})=>o)}))}));
+}
+/* 지금 계좌: 마지막 평가일의 평가액과 현금(원), 실제 보유. weight 는 % */
+export async function accountOf(env,id){
+ const v=await env.DB.prepare("SELECT date,equity,cash FROM daily_valuations WHERE participant=? ORDER BY date DESC LIMIT 1").bind(id).first();
+ const hold=await all(env.DB.prepare("SELECT h.ticker,u.name,h.quantity,h.avg_price,(SELECT close FROM daily_candles_raw d WHERE d.ticker=h.ticker AND d.source=?2 AND d.date<=?3 ORDER BY d.date DESC LIMIT 1) AS close FROM holdings h LEFT JOIN universe_tickers u ON u.ticker=h.ticker WHERE h.participant=?1 AND h.quantity>0 ORDER BY h.ticker").bind(id,KR_SOURCE,v?.date||""));
+ return {as_of:v?.date||null,equity:v?.equity??null,cash:v?.cash??null,holdings:hold.map(h=>({...h,weight:v?.equity>0?r4(h.quantity*h.close/v.equity*100):null}))};
+}
+/* 참가자 본인 것: 열린 회차에 낸 내용, 현금, 보유 종목, 살아 있는 주문 */
 export async function myView(env,who){
  const open=await env.DB.prepare("SELECT round,submit_deadline FROM rounds WHERE status='open' AND kind=? ORDER BY round LIMIT 1").bind(kindOf(who.id)).first();
- const v=await env.DB.prepare("SELECT date,equity,cash FROM daily_valuations WHERE participant=? ORDER BY date DESC LIMIT 1").bind(who.id).first();
- const hold=await all(env.DB.prepare("SELECT h.ticker,u.name,h.quantity,h.avg_price,(SELECT close FROM daily_candles_raw d WHERE d.ticker=h.ticker AND d.source=?2 AND d.date<=?3 ORDER BY d.date DESC LIMIT 1) AS close FROM holdings h LEFT JOIN universe_tickers u ON u.ticker=h.ticker WHERE h.participant=?1 AND h.quantity>0 ORDER BY h.ticker").bind(who.id,KR_SOURCE,v?.date||""));
+ const submission=open?(await finalSubs(env,open.round,who.id)).map(({participant,...s})=>({round:open.round,...s}))[0]||null:null;
  const orders=await all(env.DB.prepare("SELECT s.round,o.ticker,o.seq,o.kind,o.price,o.price_now,o.weight,o.status,o.note FROM submission_orders o JOIN submissions s ON s.id=o.submission_id WHERE s.participant=?1 AND s.is_final=1 AND s.round=(SELECT MAX(round) FROM submissions WHERE participant=?1 AND is_final=1) ORDER BY o.ticker,o.seq").bind(who.id));
  const last=await env.DB.prepare("SELECT id,round,received_at,cash FROM submissions WHERE participant=? AND is_final=1 ORDER BY round DESC LIMIT 1").bind(who.id).first();
  const used=open?(await env.DB.prepare("SELECT COUNT(*) AS n FROM bar_views WHERE round=? AND participant=?").bind(open.round,who.id).first()).n:0;
- return json({ok:true,participant:who.id,open_round:open||null,last_submission:last?{receipt:last.id,round:last.round,received_at:last.received_at}:null,
-  as_of:v?.date||null,equity:v?.equity??null,cash:v?.cash??null,holdings:hold.map(h=>({...h,weight:v?.equity>0?r4(h.quantity*h.close/v.equity*100):null})),orders,new_used:used,new_limit:20},200,env);
+ return json({ok:true,participant:who.id,open_round:open||null,last_submission:last?{receipt:last.id,round:last.round,received_at:last.received_at}:null,submission,
+  ...await accountOf(env,who.id),orders,new_used:used,new_limit:20},200,env);
 }
