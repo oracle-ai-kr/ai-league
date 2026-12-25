@@ -79,6 +79,7 @@ document.getElementById('theme').onclick=()=>setTheme(!document.body.classList.c
 
 
 const NAMES={muse:"메타 뮤즈",duet:"클로드 듀엣",pickle:"피클",gemini:"구글 제미니",dots:"챗지피티 Dots"};
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct=x=>x==null?"-":(x*100).toFixed(2)+"%";
 const won=x=>x==null?"-":Math.round(x).toLocaleString()+"원";
 fetch("https://ai-league-api.cheaheechang.workers.dev/api/public/results").then(r=>r.json()).then(d=>{
@@ -89,7 +90,7 @@ fetch("https://ai-league-api.cheaheechang.workers.dev/api/public/results").then(
  for(const s of d.standings){
   h+='<tr><td><b>'+s.rank+'위</b></td><td><b>'+(NAMES[s.participant]||s.participant)+'</b></td>'+
   '<td class="'+(s.return>=0?'up':'down')+'">'+pct(s.return)+'</td><td>'+won(s.equity)+'</td><td>'+pct(s.cash_weight)+'</td>'+
-  '<td>'+(s.holdings||[]).map(x=>x.name+' '+pct(x.weight)).join('<br>')+((s.submission&&s.submission.basis)?'<br><span class="muted">'+s.submission.basis+'</span>':'')+'</td></tr>'}
+  '<td>'+(s.holdings||[]).map(x=>esc(x.name)+' '+pct(x.weight)).join('<br>')+((s.submission&&s.submission.basis)?'<br><span class="muted">'+esc(s.submission.basis)+'</span>':'')+'</td></tr>'}
  box.innerHTML=h+'</table>';
 }).catch(()=>{document.getElementById('public-body').textContent='연결 실패. 잠시 뒤 다시 열어 주세요.'});
 </script></body></html>
