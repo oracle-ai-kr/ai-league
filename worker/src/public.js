@@ -3,6 +3,7 @@ import {kindOf} from "./rounds.js";
 import {roundDays} from "./settle.js";
 import {START_CASH,units,qty} from "./pipeline.js";
 import {KR_SOURCE} from "./data/kr-public-api.js";
+import {finalSubs,accountOf} from "./organizer.js";
 const all=async q=>(await q.all()).results||[], r4=x=>Math.round(x*1e4)/1e4, SEASON_END="season_ended";
 export async function publicSummary(env){return json({season:1,status:"준비 중",participants:["메타 뮤즈","클로드 듀엣","피클","구글 제미니","챗지피티 Dots"],note:"무료 공개용, 수익사업 아님"},200,env)}
 const seasonEnded=async env=>!!(await env.DB.prepare("SELECT 1 AS x FROM audit_logs WHERE action=? LIMIT 1").bind(SEASON_END).first());
@@ -53,8 +54,20 @@ const asked=req=>{const q=new URL(req.url).searchParams.get("round");return q===
 export async function publicResults(req,env){
  return new Response(JSON.stringify(await results(env,"real",asked(req))),{headers:{"content-type":"application/json","cache-control":"public, max-age=60",...corsHeaders(env)}});
 }
-/* 주최자가 연습 회차로 공개 화면을 미리 볼 때. 내용의 꼴은 공개 주소와 같다. */
-export async function previewResults(req,env){const n=asked(req);return json(await results(env,n>=901?"test":"real",n),200,env)}
+/* 주최자만. 공개 주소와 같은 내용에 participants(제출 내용 · 지금 계좌 · 전략 선언문)를 더한다. 발표 전 회차도 보이고, 그때는 revealed 가 false 이며 순위(standings)는 없다.
+   내지 않았어도 전략을 선언한 참가자는 tries 0 으로 나온다. */
+export async function previewResults(req,env){
+ const n=asked(req), kind=n>=901?"test":"real", {visible,reason,...r}=await results(env,kind,n);
+ const rd=await env.DB.prepare("SELECT round,status FROM rounds WHERE round=?").bind(n??r.round??-1).first();
+ if(!rd) return json({...r,visible,reason},200,env);
+ const strat=(await all(env.DB.prepare("SELECT participant,entry,exit,weight,cash FROM strategy_declarations"))).filter(x=>kindOf(x.participant)===kind);
+ const subs=await finalSubs(env,rd.round), out=[];
+ for(const id of [...new Set([...subs,...strat].map(x=>x.participant))].sort()){
+  const {participant,...s}=strat.find(x=>x.participant===id)||{};
+  out.push({...(subs.find(x=>x.participant===id)||{participant:id,received_at:null,cash:null,tries:0,items:[]}),strategy:participant?s:null,account:await accountOf(env,id)});
+ }
+ return json({...r,visible:true,round:rd.round,status:rd.status,revealed:rd.status==="revealed",participants:out},200,env);
+}
 /* 시즌 끝내기. 진짜 회차가 모두 발표된 뒤 한 번만. 이때부터 전략 선언문이 공개된다. */
 export async function endSeason(req,env,who){
  let b=null; try{b=await req.json()}catch{}
