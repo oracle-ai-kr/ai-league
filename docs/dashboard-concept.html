@@ -148,9 +148,10 @@ async function loadPreview(){const k=sessionStorage.getItem("league-key");
     const ords=(i.orders||[]).map(o=>(KIND[o.kind]||o.kind)+' '+Number(o.price).toLocaleString()+'원 '+o.weight+'% ('+o.status+')').join('<br>');
     return '<tr><td><b>'+esc(i.name||i.ticker)+'</b> ('+esc(i.ticker)+')</td><td>'+i.weight+'%</td><td>'+(ords||'-')+'</td>'+
      '<td>'+esc([i.entry_type,i.weight_reason,i.exit_plan].filter(Boolean).join(' · ')||'-')+'</td></tr>'}).join('');
+   const basis=x.basis?'<p class="muted">판단 근거: '+esc(x.basis)+'</p>':'';
    const st=x.strategy?'<p class="muted">전략: '+esc([x.strategy.entry,x.strategy.exit,x.strategy.weight,x.strategy.cash].filter(Boolean).join(' · '))+'</p>':'';
    const acct=x.account&&x.account.equity!=null?'<p class="muted">평가액 '+Number(x.account.equity).toLocaleString()+'원 · 현금 '+Number(x.account.cash).toLocaleString()+'원</p>':'';
-   return '<p><b>'+esc(x.participant)+'</b> · '+(x.cash==null?'아직 제출 안 함':'현금 '+x.cash+'% · 접수 '+x.tries+'번')+'</p>'+acct+st+
+   return '<p><b>'+esc(x.participant)+'</b> · '+(x.cash==null?'아직 제출 안 함':'현금 '+x.cash+'% · 접수 '+x.tries+'번')+'</p>'+acct+basis+st+
     (rows?'<table><tr><th>종목</th><th>비중</th><th>조건 주문</th><th>이유·계획</th></tr>'+rows+'</table>':'<p class="muted">보유 종목 없음</p>');
   }).join('');
  }catch(e){box.textContent='서버에 연결하지 못했습니다.'}}
