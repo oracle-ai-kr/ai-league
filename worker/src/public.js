@@ -5,14 +5,14 @@ import {roundDays} from "./settle.js";
 import {START_CASH,units,qty} from "./pipeline.js";
 import {KR_SOURCE} from "./data/kr-public-api.js";
 import {finalSubs,accountOf} from "./organizer.js";
-import {dummyOf,dummyTag} from "./dummy.js";
+import {dummyTag} from "./dummy.js";
 const all=async q=>(await q.all()).results||[], r4=x=>Math.round(x*1e4)/1e4, SEASON_END="season_ended";
 export async function publicSummary(env){return json({season:1,status:"준비 중",participants:["메타 뮤즈","클로드 듀엣","피클","구글 제미니","챗지피티 Dots"],note:"무료 공개용, 수익사업 아님"},200,env)}
 const seasonEnded=async env=>!!(await env.DB.prepare("SELECT 1 AS x FROM audit_logs WHERE action=? LIMIT 1").bind(SEASON_END).first());
 
 /* 발표된 회차의 공개 내용. 다음 회차가 이미 체결됐어도 발표 전이면 새지 않게, 그 체결일 앞날까지의 기록만으로 보유를 다시 쌓는다.
    순위는 참가자 모두의 셈이 끝난 마지막 날(as_of) 하나로 매긴다.
-   3회차부터 그 회차에 아무것도 내지 않았고 체결일에 현금이 70%를 넘던 참가자는 rule_unmet 이 true 이고 순위(rank)가 null 이며 맨 뒤에 온다.
+   2회차부터 그 회차에 아무것도 내지 않았고 체결일에 현금이 70%를 넘던 참가자는 rule_unmet 이 true 이고 순위(rank)가 null 이며 맨 뒤에 온다.
    더미(dummy: true)는 수익률 순서대로 같은 표에 섞이지만 순위는 null 이고, 참가자 순위도 밀리지 않는다.
    peek 는 주최자 화면(season.js)에서만 켠다. 체결됐지만 발표하지 않은 회차까지 본다. 공개 주소에서는 절대 켜지 않는다.
    종목별 이유와 계획, 조건 주문은 공개하지 않는다. 제출에서 나가는 것은 현금 비중, 한 줄 근거(basis), 휴회 여부뿐이다. */
@@ -46,7 +46,7 @@ export async function results(env,kind,want,peek=false){
  const table=[...by].map(([p,a])=>{
   const v=a.filter(x=>x.date<=asOf), n=v[v.length-1], s=subs.find(x=>x.participant===p), at=v.find(x=>x.date===rd.day); if(!n) return null;
   const inv=x=>x?r4(1-x.cash/x.equity):null;
-  const paid=[...cost].reduce((a,[k,v])=>a+(k.startsWith(p+" ")?v:0),0), unmet=!s&&!dummyOf(p)&&ruleRound(rd.round,kind)>=MIN_ROUND&&!!at&&tooMuchCash(at.cash,paid);
+  const paid=[...cost].reduce((a,[k,v])=>a+(k.startsWith(p+" ")?v:0),0), unmet=!s&&ruleRound(rd.round,kind)>=MIN_ROUND&&!!at&&tooMuchCash(at.cash,paid,at.equity-at.cash);
   return {participant:p,...dummyTag(p),rule_unmet:unmet,equity:n.equity,return:r4(n.equity/START_CASH-1),cash_weight:r4(n.cash/n.equity),invested:inv(n),invested_at_execution:inv(at),
    holdings:[...(hold.get(p)||[])].map(([t,u])=>({ticker:t,name:names.get(t)||null,quantity:qty(u),close:close.get(t),weight:r4(qty(u)*close.get(t)/n.equity)})).sort((x,y)=>y.weight-x.weight),
    submission:s?{skip:!!s.skip,cash:s.skip?null:s.cash,basis:s.basis,received_at:s.received_at}:null,
