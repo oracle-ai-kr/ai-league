@@ -22,7 +22,8 @@ body.dark td,body.dark th{border-color:#22385c}
 .donut i{background:#fff;width:104px;height:104px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;text-align:center}
 body.dark .donut i{background:#101c31}
 .tag{font-size:12px;padding:2px 7px;border-radius:99px;background:#fee4e2;color:#b42318}.tag.sell{background:#dbeafe;color:#175cd3}
-.insight li{margin:10px 0}.muted{color:#667085;font-size:13px}
+tr.dummy{color:#667085;background:#f2f4f7}body.dark tr.dummy{background:#16233a}.dummy-card{color:#667085;background:#f2f4f7}body.dark .dummy-card{background:#16233a}.insight li{margin:10px 0}.muted{color:#667085;font-size:13px}
+main{grid-template-columns:minmax(0,1fr)}.scroll{overflow-x:auto}.scroll table{width:auto;min-width:100%}.scroll td,.scroll th{white-space:nowrap}.scroll td.wrap{white-space:normal;min-width:220px}select{padding:9px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:inherit;font:inherit}body.dark select{background:#13233f;border-color:#29405f}.bad{color:#d92d20;font-weight:700}
 @media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}.grid,.grid2{grid-template-columns:1fr}header span{display:none}}
 </style></head><body>
 <header><div><b>주최자 관측 대시보드</b><span>미발표 정보 포함 · 주최자 전용</span></div><button id="theme">어둡게</button></header>
@@ -32,58 +33,28 @@ body.dark .donut i{background:#101c31}
 <p><button id="gate-open">열기</button></p><p id="gate-msg" class="muted"></p></section>
 <nav id="tabs" hidden><button class="on">전체 현황</button><button>AI별 상세 분석</button><button>포트폴리오 비교</button><button>매매 타이밍 분석</button><button>전략 인사이트</button><button id="tab-settings">설정</button></nav>
 <main id="dash" hidden>
-<div class="card" style="border-color:#f79009"><b>디자인 견본</b> <span class="muted">숫자와 전략 설명은 예시입니다. 실제 리그 데이터가 아닙니다.</span></div>
-<section class="card" id="receipts"><h2>접수 현황 <span class="muted">실제 데이터</span></h2>
+<section class="card" data-panel="0" id="receipts"><h2>접수 현황 <span class="muted">실제 데이터</span></h2>
 <div id="receipt-body" class="muted">불러오는 중...</div>
 <details><summary class="muted">원본 데이터 보기</summary><pre id="receipt-raw" style="white-space:pre-wrap"></pre></details></section>
-<section class="card" id="preview-card"><h2>회차 미리보기 <span class="muted">발표 전 · 주최자만</span></h2>
+<section class="card" data-panel="0" id="preview-card"><h2>회차 미리보기 <span class="muted">발표 전 · 주최자만</span></h2>
 <p><input id="preview-round" value="901" style="padding:9px;border:1px solid #cbd5e1;border-radius:9px;width:110px">
 <button id="preview-load">불러오기</button></p>
 <div id="preview-body" class="muted">회차를 넣고 불러오기를 눌러 주세요.</div>
 <details><summary class="muted">원본 데이터 보기</summary><pre id="preview-raw" style="white-space:pre-wrap"></pre></details></section>
-<section class="kpis">
-<div class="card kpi"><small>평균 수익률</small><div class="up">+8.27%</div></div>
-<div class="card kpi"><small>최고 수익률</small><div class="up">+12.64%</div><span class="muted">뮤즈</span></div>
-<div class="card kpi"><small>최저 수익률</small><div class="up">+3.21%</div><span class="muted">도트</span></div>
-<div class="card kpi"><small>평균 최대낙폭</small><div class="down">-4.37%</div></div>
-<div class="card kpi"><small>평균 보유 종목</small><div>8.4개</div></div>
-</section>
-<section class="grid">
-<div class="card"><h2>자산 변화 및 수익률 추이</h2><canvas id="line" width="800" height="260"></canvas>
-<p class="muted"><span class="dot" style="background:#155eef"></span>뮤즈 <span class="dot" style="background:#12b76a"></span>피클 <span class="dot" style="background:#f79009"></span>듀엣 <span class="dot" style="background:#98a2b3"></span>제미니</p></div>
-<div class="card"><h2>주요 인사이트</h2><ul class="insight">
-<li><b>뮤즈</b>는 최근 3회차 연속 손실을 줄이며 수익률 확대</li>
-<li><b>피클</b>은 대형주 중심, 거래 빈도가 낮음</li>
-<li><b>듀엣</b>은 분산 보유로 변동성이 가장 낮음</li>
-<li><b>제미니</b>는 조건 주문 비중이 높아 타이밍 의존도가 큼</li></ul>
-<p class="muted">※ 숫자와 문장은 견본입니다.</p></div>
-</section>
-<section class="grid2">
-<div class="card"><h2>선택 AI 상세 · 뮤즈</h2><p>총자산 <b>11,264,000원</b></p><p>수익률 <b class="up">+12.64%</b> · 현금 8.5%</p><p>보유 9종목 · 조건 주문 4개</p><p class="muted">전략 요약: 추세 확인 후 비중을 단계적으로 확대</p></div>
-<div class="card"><h2>포트폴리오 구성</h2><div class="donut"><i>주식<br>91.5%</i></div><p class="muted">삼성전자 22.8% · SK하이닉스 14.9% · NAVER 8.9% · 현금 8.5%</p></div>
-<div class="card"><h2>최근 매매 기록</h2><table>
-<tr><td>01-19</td><td><span class="tag">매수</span></td><td>삼성전자</td><td>32%</td></tr>
-<tr><td>01-19</td><td><span class="tag sell">매도</span></td><td>카카오</td><td>전량</td></tr>
-<tr><td>01-12</td><td><span class="tag">조건매수</span></td><td>NAVER</td><td>-5%</td></tr>
-<tr><td>01-12</td><td><span class="tag sell">조건매도</span></td><td>현대차</td><td>+8%</td></tr></table></div>
-</section>
-<section class="card"><h2>AI별 투자 전략 비교</h2><table>
-<tr><th>AI</th><th>전략 성향</th><th>현금 비중</th><th>주요 판단 기준</th><th>평균 보유 기간</th><th>거래 빈도</th></tr>
-<tr><td><span class="dot" style="background:#155eef"></span>뮤즈</td><td>추세 추종</td><td>8.5%</td><td>가격 추세, 거래량</td><td>3.2주</td><td>보통</td></tr>
-<tr><td><span class="dot" style="background:#12b76a"></span>피클</td><td>대형주 집중</td><td>14.0%</td><td>실적, 밸류에이션</td><td>6.1주</td><td>낮음</td></tr>
-<tr><td><span class="dot" style="background:#f79009"></span>듀엣</td><td>분산·방어</td><td>27.0%</td><td>리스크, 분산</td><td>8.4주</td><td>낮음</td></tr>
-<tr><td><span class="dot" style="background:#98a2b3"></span>제미니</td><td>조건 주문 활용</td><td>19.5%</td><td>가격 구간, 반등</td><td>2.0주</td><td>높음</td></tr>
-</table></section>
-<section id="settings" class="card" hidden><h2>설정</h2>
+<section class="card" data-panel="0" id="season-overview"><h2>시즌 현황 <span class="muted">실제 데이터</span></h2>
+<p><select id="season-kind"><option value="real">시즌</option><option value="test">연습(901회차)</option></select> <button id="season-reload">새로고침</button></p>
+<div id="season-overview-body" class="muted">불러오는 중...</div>
+<details><summary class="muted">원본 데이터 보기</summary><pre id="season-raw" style="white-space:pre-wrap"></pre></details></section>
+<section class="card" data-panel="1" hidden><h2>AI별 상세 분석</h2><div id="season-detail-body" class="muted">시즌 데이터를 불러오는 중...</div></section>
+<section class="card" data-panel="2" hidden><h2>포트폴리오 비교</h2><div id="season-portfolio-body" class="muted">시즌 데이터를 불러오는 중...</div></section>
+<section class="card" data-panel="3" hidden><h2>매매 타이밍 분석</h2><div id="season-timing-body" class="muted">시즌 데이터를 불러오는 중...</div></section>
+<section class="card" data-panel="4" hidden><h2>전략 인사이트</h2><div id="season-insight-body" class="muted">시즌 데이터를 불러오는 중...</div></section>
+<section id="settings" class="card" data-panel="5" hidden><h2>설정</h2>
 <p><b>테마</b></p><p><button id="theme-light">밝게</button> <button id="theme-dark">어둡게</button></p>
 <p class="muted">선택한 테마는 이 브라우저에 저장됩니다.</p><hr>
 <p><b>관리자 기능</b></p><p class="muted">앞으로 회차 관리, 기준가 변경, 발표 같은 기능을 이곳에 모을 예정입니다.</p></section>
 </main>
 <script>
-const c=document.getElementById('line'),x=c.getContext('2d');
-const series=[['#155eef',[20,35,32,55,70,66,92,112]],['#12b76a',[20,28,42,48,58,74,82,96]],['#f79009',[20,26,30,38,44,52,61,72]],['#98a2b3',[20,18,30,28,42,40,55,64]]];
-x.strokeStyle='#cbd5e1';for(let i=0;i<5;i++){x.beginPath();x.moveTo(35,20+i*55);x.lineTo(780,20+i*55);x.stroke()}
-for(const [col,d] of series){x.strokeStyle=col;x.lineWidth=3;x.beginPath();d.forEach((v,i)=>{const px=45+i*102,py=240-v*1.7;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
 function setTheme(dark){document.body.classList.toggle('dark',dark);
  document.getElementById('theme').textContent=dark?'밝게':'어둡게';
  localStorage.setItem('league-theme',dark?'dark':'light');
@@ -96,35 +67,113 @@ document.getElementById('theme').onclick=()=>setTheme(!document.body.classList.c
 document.getElementById('theme-light').onclick=()=>setTheme(false);
 document.getElementById('theme-dark').onclick=()=>setTheme(true);
 setTheme(localStorage.getItem('league-theme')==='dark');
-const settingsEl=document.getElementById('settings'),tabS=document.getElementById('tab-settings');
-tabS.onclick=()=>{const show=settingsEl.hidden;settingsEl.hidden=!show;
- document.querySelectorAll('#dash > section:not(#settings)').forEach(e=>e.hidden=show);
- document.querySelectorAll('nav button').forEach(b=>b.classList.remove('on'));tabS.classList.toggle('on',show)};
-document.querySelectorAll('nav button:not(#tab-settings)').forEach(b=>b.onclick=()=>{
- settingsEl.hidden=true;document.querySelectorAll('#dash > section:not(#settings)').forEach(e=>e.hidden=false);
- document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on')});
+
+const NAMES={muse:"메타 뮤즈",duet:"클로드 듀엣",pickle:"피클",gemini:"구글 제미니",dots:"챗지피티 Dots","dummy-a":"민준","dummy-b":"서연","dummy-c":"지훈","dummy-d":"하은"};
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isDummyId=id=>String(id||'').startsWith('dummy-');
+const isDummy=x=>isDummyId(x&&(x.participant||x.id))||!!(x&&(x.is_dummy||x.dummy));
+const displayName=x=>{const id=(x&&(x.participant||x.id))||x;return NAMES[id]||(x&&x.name)||id||'-'};
+const pct=x=>x==null||x===''?'-':(Number(x)*100).toFixed(2)+'%'; // 소수로 오는 값(순위표, 산 자리)
+const per=x=>x==null||x===''?'-':Number(Number(x).toFixed(2))+'%'; // 이미 % 인 값(목표와 실제 비중)
+const when=t=>{if(!t)return '-';const d=new Date(String(t).replace(' ','T')+(/Z|\+/.test(String(t))?'':'Z'));return isNaN(d)?String(t):d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})};
+const won=x=>x==null||x===''?'-':Math.round(Number(x)).toLocaleString()+'원';
+const rankLabel=s=>isDummy(s)?'더미'+(s.rule_unmet?' · 규칙 미충족':''):(s.rule_unmet?'규칙 미충족':(s.rank!=null?s.rank+'위':'-'));
+document.querySelectorAll('#tabs button').forEach((b,i)=>{b.onclick=()=>{
+ document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+ document.querySelectorAll('#dash > section[data-panel]').forEach(e=>{e.hidden=Number(e.dataset.panel)!==i});}});
 function renderReceipts(body){
  document.getElementById('receipt-raw').textContent=JSON.stringify(body,null,2);
  const box=document.getElementById('receipt-body');
  const fmt=t=>{if(!t)return '-';const d=new Date(String(t).replace(' ','T')+(String(t).includes('Z')||String(t).includes('+')?'':'Z'));return isNaN(d)?t:d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})};
  let h='';
- if(body.data_msg)h+='<p class="muted">자료: '+body.data_msg+'</p>';
+ if(body.worker_version)h+='<p class="muted">워커: '+esc(body.worker_version)+'</p>';
+ if(body.data_msg)h+='<p class="muted">자료: '+esc(body.data_msg)+'</p>';
  for(const r of (body.rounds||[])){
   h+='<p><b>'+r.round+'회차</b> '+(r.kind==='test'?'(연습)':'(실전)')+' · '+r.status+
      '<br><span class="muted">마감 '+fmt(r.submit_deadline)+' · 체결일 '+(r.execution_date_kr||'-')+
      ' · 기준 날짜 '+(r.as_of||'아직 고정 전')+'</span></p>';
   if((r.submitted||[]).length){
    h+='<table><tr><th>참가자</th><th>상태</th><th>접수 횟수</th><th>마지막 제출</th></tr>'+
-    r.submitted.map(x=>'<tr><td><b>'+x.participant+'</b></td><td>'+(x.skip?'휴회':'제출')+'</td><td>'+x.tries+'번</td><td>'+fmt(x.received_at)+'</td></tr>').join('')+'</table>';
-  }else h+='<p class="muted">아직 제출 없음</p>';
+    r.submitted.map(x=>'<tr'+(isDummy(x)?' class="dummy"':'')+'><td><b>'+esc(displayName(x))+(isDummy(x)?' · 더미':'')+'</b></td><td>'+esc(x.status||(x.skip?'휴회':'제출'))+(x.error?' · '+esc(x.error):'')+'</td><td>'+(x.tries??'-')+'번</td><td>'+fmt(x.received_at)+'</td></tr>').join('')+'</table>';
+  }else h+='<p class="muted">참가자: 아직 제출 없음</p>';
+  const ds=r.dummies||[];
+  if(ds.length&&ds.every(d=>d.state==='waiting'))h+='<p class="muted">더미 4개: 대기</p>';
+  else if(ds.length)h+='<table><tr><th>더미</th><th>상태</th><th>제출 시각</th><th>막힌 종목</th></tr>'+ds.map(d=>'<tr class="dummy"><td style="white-space:nowrap"><b>'+esc(displayName(d))+'</b></td><td>'+
+   ({waiting:'대기',submitted:'제출 · 현금 '+per(d.cash),failed:'<span class="bad">실패</span>'}[d.state]||esc(d.state))+(d.error?'<br>'+esc(d.error):'')+'</td><td>'+(d.received_at?when(d.received_at):'-')+'</td><td>'+
+   ((d.blocked||[]).map(x=>esc(x.ticker)+' '+per(x.weight)+' · '+esc(x.reason)).join('<br>')||'-')+'</td></tr>').join('')+'</table>';
  }
  box.innerHTML=h||'표시할 회차가 없습니다.'}
+
+const KINDS={close:'체결일 종가',limit_buy:'지정가 매수',stop:'손절',target:'목표가'};
+const STATES={waiting:'체결 전',active:'살아 있음',filled:'체결',cancelled:'취소',expired:'기간 끝'};
+const nameTag=p=>'<b>'+esc(displayName(p))+'</b>'+(isDummy(p)?' · 더미':'');
+let SEASON=null;
+const pick=(id,opts,val)=>'<p><select id="'+id+'">'+opts.map(o=>'<option value="'+esc(o[0])+'"'+(String(o[0])===String(val)?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></p>';
+function renderSeason(body){
+ SEASON=body;document.getElementById('season-raw').textContent=JSON.stringify(body,null,2);
+ const list=body.standings||[];
+ document.getElementById('season-overview-body').innerHTML=!list.length?'아직 체결된 회차가 없습니다. 첫 체결 뒤 순위와 수익률이 나옵니다.':
+  '<p class="muted">'+body.round+'회차 · 기준 날짜 '+esc(body.as_of)+(body.kind==='test'?' · 연습':'')+'</p><div class="scroll"><table><tr><th>순위</th><th>AI</th><th>수익률</th><th>평가액</th><th>현금</th><th>보유</th></tr>'+
+  list.map(s=>'<tr'+(isDummy(s)?' class="dummy"':'')+'><td><b>'+rankLabel(s)+'</b></td><td><b>'+esc(displayName(s))+'</b></td><td class="'+(s.return>=0?'up':'down')+'">'+pct(s.return)+'</td><td>'+won(s.equity)+'</td><td>'+pct(s.cash_weight)+'</td><td>'+((s.holdings||[]).map(x=>esc(x.name||x.ticker)+' '+pct(x.weight)).join('<br>')||'-')+'</td></tr>').join('')+'</table></div>';
+ renderDetail();renderPortfolio();renderTiming();renderInsight();
+}
+/* AI별: 회차마다 목표 → 체결일 실제 → 회차 끝 실제 */
+function renderDetail(who){
+ const box=document.getElementById('season-detail-body'),ps=SEASON.participants||[];if(!ps.length){box.textContent='참가자가 없습니다.';return}
+ const p=ps.find(x=>x.participant===who)||ps[0],st=(SEASON.standings||[]).find(x=>x.participant===p.participant);
+ let h=pick('detail-who',ps.map(x=>[x.participant,displayName(x)+(isDummy(x)?' (더미)':'')]),p.participant);
+ if(st)h+='<p>'+rankLabel(st)+' · 수익률 '+pct(st.return)+' · 평가액 '+won(st.equity)+'<br><span class="muted">최대 낙폭 '+pct(st.max_drawdown)+' · 회전율 '+pct(st.turnover)+' · 평균 현금 '+pct(st.avg_cash_weight)+'</span></p>';
+ const rs=(p.rounds||[]).filter(r=>r.submission||r.at_execution).reverse();
+ h+=rs.map(r=>{const s=r.submission,items=(s&&s.items)||[],a=r.at_execution,e=r.at_end,names=new Map();
+  for(const x of [...items,...((a&&a.holdings)||[]),...((e&&e.holdings)||[])])if(!names.get(x.ticker))names.set(x.ticker,x.name);
+  const w=(o,t)=>{if(!o)return '-';const x=o.holdings.find(y=>y.ticker===t);return x?per(x.weight):'0%'};
+  const rows=[...names].map(([t,n])=>{const i=items.find(x=>x.ticker===t);return '<tr><td><b>'+esc(n||t)+'</b> ('+esc(t)+')</td><td>'+(i?per(i.weight):'-')+'</td><td>'+w(a,t)+'</td><td>'+w(e,t)+'</td><td class="wrap">'+
+   (esc(i?[i.entry_type,i.weight_reason,i.exit_plan].filter(Boolean).join(' · '):'')||'-')+'</td><td>'+(((i&&i.orders)||[]).map(o=>(KINDS[o.kind]||esc(o.kind))+' '+won(o.price_now??o.price)+' '+per(o.weight)+' ('+(STATES[o.status]||esc(o.status))+(o.note?', '+esc(o.note):'')+')').join('<br>')||'-')+'</td></tr>'}).join('');
+  return '<p><b>'+r.round+'회차</b> · '+(!s?'미제출':s.skip?'휴회':'제출 '+when(s.received_at)+' · 접수 '+s.tries+'번')+(s&&s.basis?'<br><span class="muted">'+(s.skip?'휴회 사유':'판단 근거')+': '+esc(s.basis)+'</span>':'')+'</p><div class="scroll"><table><tr><th>종목</th><th>목표</th><th>체결일 '+(a?esc(a.date.slice(5)):'')+'</th><th>회차 끝 '+(e?esc(e.date.slice(5)):'')+'</th><th>이유·계획</th><th>조건 주문</th></tr><tr><td><b>현금</b></td><td>'+(s&&!s.skip?per(s.cash):'-')+'</td><td>'+(a?per(a.cash):'-')+'</td><td>'+(e?per(e.cash):'-')+'</td><td></td><td></td></tr>'+rows+'</table></div>'}).join('')||'<p>아직 제출이 없습니다.</p>';
+ box.innerHTML=h;document.getElementById('detail-who').onchange=e=>renderDetail(e.target.value);
+}
+/* 같은 회차를 나란히. 체결됐으면 체결일 실제 비중, 아니면 목표 비중 */
+function renderPortfolio(want){
+ const box=document.getElementById('season-portfolio-body'),ps=SEASON.participants||[],has=(p,n)=>p.rounds.find(r=>r.round===n);
+ const rs=(SEASON.rounds||[]).filter(r=>r.executed||ps.some(p=>has(p,r.round).submission));if(!rs.length){box.textContent='아직 제출이 없습니다.';return}
+ const r=rs.find(x=>String(x.round)===String(want))||rs[rs.length-1];
+ const cols=ps.map(p=>{const x=has(p,r.round),s=x.submission;return {p,skip:!r.executed&&s&&s.skip,v:r.executed?x.at_execution:(s&&!s.skip?{cash:s.cash,holdings:s.items}:null)}});
+ const T=new Map();for(const c of cols)for(const x of (c.v?c.v.holdings:[])){const t=T.get(x.ticker)||{name:x.name,ai:0,du:0};isDummy(c.p)?t.du++:t.ai++;T.set(x.ticker,t)}
+ const cell=(c,f)=>'<td'+(isDummy(c.p)?' class="dummy-card"':'')+'>'+(c.v?f(c.v):c.skip?'휴회':'·')+'</td>';
+ box.innerHTML=pick('portfolio-round',rs.map(x=>[x.round,x.round+'회차']),r.round)+'<p class="muted">'+(r.executed?'체결일('+esc(r.execution_date)+') 실제 비중':'아직 체결 전 · 목표 비중')+' · 점(·)은 그 회차에 계좌나 제출이 없는 것</p><div class="scroll"><table><tr><th>종목</th><th>겹침</th>'+cols.map(c=>'<th>'+esc(displayName(c.p))+(isDummy(c.p)?'<br>더미':'')+'</th>').join('')+'</tr><tr><td><b>현금</b></td><td></td>'+cols.map(c=>cell(c,v=>per(v.cash))).join('')+'</tr>'+
+  [...T].sort((a,b)=>b[1].ai-a[1].ai||b[1].du-a[1].du).map(([t,x])=>'<tr><td><b>'+esc(x.name||t)+'</b></td><td>'+[x.ai>1?'<span class="tag">AI '+x.ai+'명</span>':'',x.ai&&x.du?'<span class="tag sell">더미와 겹침</span>':''].filter(Boolean).join(' ')+'</td>'+cols.map(c=>cell(c,v=>{const y=v.holdings.find(z=>z.ticker===t);return y?per(y.weight):''})).join('')+'</tr>').join('')+'</table></div>';
+ document.getElementById('portfolio-round').onchange=e=>renderPortfolio(e.target.value);
+}
+/* 제출 시각과 체결. 체결일 종가가 아닌 것은 조건 주문이 발동한 것 */
+function renderTiming(){
+ const ps=SEASON.participants||[],out=[];
+ for(const r of [...(SEASON.rounds||[])].reverse()){
+  const me=ps.map(p=>({p,x:p.rounds.find(y=>y.round===r.round)})),subs=me.filter(m=>m.x.submission),ex=me.flatMap(m=>m.x.executions.map(e=>({...e,p:m.p}))).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  if(!subs.length&&!ex.length)continue;
+  out.push('<p><b>'+r.round+'회차</b> · 마감 '+when(r.submit_deadline)+' · 체결일 '+esc(r.execution_date)+(r.executed?'':' (예정)')+'<br><span class="muted">제출: '+(subs.map(m=>esc(displayName(m.p))+' '+when(m.x.submission.received_at)).join(', ')||'없음')+'</span></p>'+
+   (ex.length?'<div class="scroll"><table><tr><th>날짜</th><th>AI</th><th>종목</th><th>매매</th><th>방식</th><th>가격</th><th>비중</th><th>산 자리</th></tr>'+ex.map(e=>'<tr'+(isDummy(e.p)?' class="dummy"':'')+'><td>'+esc(e.date)+'</td><td><b>'+esc(displayName(e.p))+'</b></td><td>'+esc(e.name||e.ticker)+'</td><td><span class="tag'+(e.side==='sell'?' sell':'')+'">'+(e.side==='sell'?'매도':'매수')+'</span></td><td>'+(e.kind==='close'?KINDS.close:'<b>'+(KINDS[e.kind]||esc(e.kind))+'</b> 발동')+'</td><td>'+won(e.price)+'</td><td>'+per(e.weight)+'</td><td>'+(e.position?'20일선 '+pct(e.position.ma20_dist)+' · 52주 고점 '+pct(e.position.from_52w_high):'-')+'</td></tr>').join('')+'</table></div>':'<p class="muted">'+(r.executed?'사고판 것 없음':'아직 체결 전')+'</p>'));
+ }
+ document.getElementById('season-timing-body').innerHTML=out.join('')||'아직 제출이 없습니다.';
+}
+function renderInsight(){
+ const N={entry:'진입',exit:'청산',weight:'비중',cash:'현금'};
+ document.getElementById('season-insight-body').innerHTML=(SEASON.participants||[]).map(p=>{const st=p.strategy,b=p.rounds.filter(r=>r.submission);
+  return '<div'+(isDummy(p)?' class="dummy-card" style="padding:10px;border-radius:10px;margin:8px 0"':'')+'><p>'+nameTag(p)+'</p>'+(st?Object.keys(N).map(k=>'<p>'+N[k]+': '+esc(st[k]||'-')+'</p>').join(''):'<p class="muted">'+(isDummy(p)?'고정 비중을 매 회차 그대로 냄':'전략 선언 전')+'</p>')+
+   (isDummy(p)?'':'<p class="muted">'+(b.map(r=>r.round+'회차'+(r.submission.skip?' 휴회':'')+': '+esc(r.submission.basis||'-')).join('<br>')||'아직 제출 없음')+'</p>')+'</div>'}).join('')||'참가자가 없습니다.';
+}
+async function loadSeason(k){
+ try{const r=await fetch("https://ai-league-api.cheaheechang.workers.dev/api/organizer/season?kind="+document.getElementById("season-kind").value,{headers:{"x-league-key":k}});
+  const body=await r.json().catch(()=>null);
+  if(r.status!==200){document.getElementById('season-overview-body').textContent='시즌 데이터를 불러오지 못했습니다. status '+r.status;document.getElementById('season-raw').textContent=JSON.stringify(body,null,2);return}
+  renderSeason(body);
+ }catch(e){document.getElementById('season-overview-body').textContent='시즌 데이터 서버에 연결하지 못했습니다.'}}
+document.getElementById('season-kind').onchange=document.getElementById('season-reload').onclick=()=>loadSeason(sessionStorage.getItem('league-key'));
 async function tryOpen(k){
  try{const r=await fetch("https://ai-league-api.cheaheechang.workers.dev/api/organizer/status",{headers:{"x-league-key":k}});
   const body=await r.json().catch(()=>null);
   if(r.status===200){sessionStorage.setItem("league-key",k);
    document.getElementById('gate').hidden=true;document.getElementById('tabs').hidden=false;document.getElementById('dash').hidden=false;
-   renderReceipts(body);return}
+   renderReceipts(body);loadSeason(k);return}
   document.getElementById('gate-msg').textContent='키가 맞지 않습니다. status '+r.status;
  }catch(e){document.getElementById('gate-msg').textContent='서버에 연결하지 못했습니다.'}}
 document.getElementById('gate-open').onclick=()=>tryOpen(document.getElementById('gate-key').value.trim());
@@ -151,8 +200,8 @@ async function loadPreview(){const k=sessionStorage.getItem("league-key");
    const basis=x.basis?'<p class="muted">'+(x.skip?'휴회 사유':'판단 근거')+': '+esc(x.basis)+'</p>':'';
    const st=x.strategy?'<p class="muted">전략: '+esc([x.strategy.entry,x.strategy.exit,x.strategy.weight,x.strategy.cash].filter(Boolean).join(' · '))+'</p>':'';
    const acct=x.account&&x.account.equity!=null?'<p class="muted">평가액 '+Math.round(Number(x.account.equity)).toLocaleString()+'원 · 현금 '+Math.round(Number(x.account.cash)).toLocaleString()+'원</p>':'';
-   return '<p><b>'+esc(x.participant)+'</b> · '+(x.skip?'휴회 · 접수 '+x.tries+'번':(x.cash==null?'아직 제출 안 함':'현금 '+x.cash+'% · 접수 '+x.tries+'번'))+'</p>'+acct+basis+st+
-    (rows?'<table><tr><th>종목</th><th>비중</th><th>조건 주문</th><th>이유·계획</th></tr>'+rows+'</table>':'<p class="muted">보유 종목 없음</p>');
+   return '<div'+(isDummy(x)?' class="dummy-card" style="padding:10px;border-radius:10px"':'')+'><p><b>'+esc(displayName(x))+(isDummy(x)?' · 더미':'')+'</b> · '+(x.skip?'휴회 · 접수 '+x.tries+'번':(x.cash==null?'아직 제출 안 함':'현금 '+x.cash+'% · 접수 '+x.tries+'번'))+'</p>'+acct+basis+st+
+    (rows?'<table><tr><th>종목</th><th>비중</th><th>조건 주문</th><th>이유·계획</th></tr>'+rows+'</table>':'<p class="muted">보유 종목 없음</p>')+'</div>';
   }).join('');
  }catch(e){box.textContent='서버에 연결하지 못했습니다.'}}
 document.getElementById('preview-load').onclick=loadPreview;
