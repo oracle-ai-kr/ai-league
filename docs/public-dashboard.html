@@ -89,7 +89,7 @@ fetch("https://ai-league-api.cheaheechang.workers.dev/api/public/results").then(
  for(const s of d.standings){
   h+='<tr><td><b>'+s.rank+'위</b></td><td><b>'+(NAMES[s.participant]||s.participant)+'</b></td>'+
   '<td class="'+(s.return>=0?'up':'down')+'">'+pct(s.return)+'</td><td>'+won(s.equity)+'</td><td>'+pct(s.cash_weight)+'</td>'+
-  '<td>'+(s.holdings||[]).map(x=>x.name+' '+pct(x.weight)).join('<br>')+'</td></tr>'}
+  '<td>'+(s.holdings||[]).map(x=>x.name+' '+pct(x.weight)).join('<br>')+((s.submission&&s.submission.basis)?'<br><span class="muted">'+s.submission.basis+'</span>':'')+'</td></tr>'}
  box.innerHTML=h+'</table>';
 }).catch(()=>{document.getElementById('public-body').textContent='연결 실패. 잠시 뒤 다시 열어 주세요.'});
 </script></body></html>
