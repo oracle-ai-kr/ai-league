@@ -61,17 +61,28 @@ async function loadMy(){saveKey();const r=await call("/api/my");const d=r.body||
  '<tr><th>제출 마감</th><td>'+fmtTime(open.submit_deadline||d.submit_deadline)+'</td></tr>'+
   '<tr><th>제출 여부</th><td>'+(sub?(sub.skip?'휴회':'제출함')+' · '+sub.tries+'번 접수':'아직 제출 안 함')+'</td></tr>'+
  (sub&&sub.basis?'<tr><th>'+(sub.skip?'휴회 사유':'판단 근거')+'</th><td>'+esc(sub.basis)+'</td></tr>':'')+
- (cash!=null?'<tr><th>현금 비중</th><td>'+esc(cash)+'%</td></tr>':(d.cash!=null?'<tr><th>현금</th><td>'+Number(d.cash).toLocaleString()+'원</td></tr>':''))+
+ (cash!=null?'<tr><th>현금 비중</th><td>'+esc(cash)+'%</td></tr>':(d.cash!=null?'<tr><th>현금</th><td>'+Math.round(Number(d.cash)).toLocaleString()+'원</td></tr>':''))+
  (d.new_used!=null?'<tr><th>상세 봉 사용</th><td>'+esc(d.new_used)+' / '+esc(d.new_limit??20)+'종목</td></tr>':'')+
  '</table>';
+ const holdings=d.holdings||[];
+ if(holdings.length){
+  h+='<h3>지금 보유</h3>';
+  for(const i of holdings){
+   h+='<p><b>'+esc(i.name||i.ticker)+'</b> ('+esc(i.ticker)+') · '+esc(i.weight)+'%'+
+      '<br><span class="muted">'+esc(i.quantity)+'주 · 평균단가 '+Math.round(Number(i.avg_price)).toLocaleString()+'원 · 종가 '+Math.round(Number(i.close)).toLocaleString()+'원</span></p>'}
+ }
+ const live=(d.orders||[]).filter(o=>o.status==='active');
+ if(live.length){
+  const KIND2={limit_buy:'지정가 매수',stop:'손절',target:'목표가'};
+  h+='<p class="muted">살아 있는 조건 주문: '+esc(live.map(o=>(o.name||o.ticker)+' '+(KIND2[o.kind]||o.kind)+' '+Math.round(Number(o.price_now??o.price)).toLocaleString()+'원'+(o.weight!=null?' '+o.weight+'%':'')).join(', '))+'</p>'}
  if(items.length){
-  h+='<h3>보유·목표 종목</h3>';
+  h+='<h3>목표 종목</h3>';
   for(const i of items){
    const KIND={limit_buy:'지정가 매수',stop:'손절',target:'목표가'};
-   const conds=(i.orders||[]).map(o=>(KIND[o.kind]||o.kind)+' '+Number(o.price).toLocaleString()+'원 '+o.weight+'%');
+   const conds=(i.orders||[]).map(o=>(KIND[o.kind]||o.kind)+' '+Math.round(Number(o.price)).toLocaleString()+'원 '+o.weight+'%');
    h+='<p><b>'+esc(i.name||i.ticker)+'</b> ('+esc(i.ticker)+') · '+esc(i.weight)+'%'+
       (conds.length?'<br><span class="muted">'+esc(conds.join(', '))+'</span>':'')+'</p>'}
- }else h+='<p class="muted">보유·목표 종목이 없습니다.</p>';
+ }else if(!holdings.length)h+='<p class="muted">보유·목표 종목이 없습니다.</p>';
  box.innerHTML=h}
 $("skip").onclick=async()=>{saveKey();const basis=$("basis").value.trim();
  if(!basis){show("out","휴회 사유를 한 줄 근거 칸에 적어 주세요.");$("basis").focus();return}
