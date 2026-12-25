@@ -77,13 +77,14 @@ export async function runBackfill(env){
 const dailyNote=(env,msg,newest)=>env.DB.prepare("UPDATE collect_jobs SET msg=?1,newest=COALESCE(?2,newest),updated_at=datetime('now') WHERE ticker='*daily'").bind(msg,newest||null).run();
 /* at 은 예약된 때(ms). 한국 시간 19시 40분 회차가 그날의 마지막이다. */
 export async function runDaily(env,at=Date.now()){
- const sw=await env.DB.prepare("SELECT status,newest FROM collect_jobs WHERE ticker='*daily'").first();
+ const sw=await env.DB.prepare("SELECT status,newest,msg FROM collect_jobs WHERE ticker='*daily'").first();
  if(sw?.status!=="on") return "꺼짐";
  if(!sw.newest) return "시작 날짜 없음";
  const a=await fetchKrDaily(env,{ticker:ANCHOR,begin:flat(nextDay(sw.newest)),rows:100,timeout:40000});
  if(a.http!==200||a.code!=="00"){await dailyNote(env,"API "+a.http+" "+a.code+" "+a.msg);return "API 오류";}
  const days=[...new Set(a.items.map(x=>String(x.basDt)))].sort().slice(0,5);
- if(!days.length) return "새 날 없음";
+ /* 연결이 잠깐 끊겼던 옛 오류 글이 남지 않게 지운다. */
+ if(!days.length){if(String(sw.msg||"").startsWith("API ")) await dailyNote(env,"정상 · 새 자료 없음");return "새 날 없음";}
  const kst=new Date(at+9*3600e3), last=kst.getUTCHours()*60+kst.getUTCMinutes()>=19*60+40;
  let prev=sw.newest;
  for(const d of days){
