@@ -5,30 +5,33 @@ import {audit} from "./db.js";
 import {adjustDaily} from "./bars.js";
 import {entryPosition,isHalted} from "./conditional.js";
 import {START_CASH,executeRound,conditionalDay,applyRatio,cleanRatio,equity,units,qty,r4} from "./pipeline.js";
-import {kindOf,zoned,kstDate} from "./rounds.js";
+import {kindOf,zoned,kstDate,fridayOf} from "./rounds.js";
 import {KR_SOURCE} from "./data/kr-public-api.js";
 const ANCHOR="005930", all=async q=>(await q.all()).results||[];
 
-/* 회차마다 실제 체결일(정한 날 또는 그 뒤 첫 거래일). 자료가 아직 없으면 null */
+/* 회차마다 실제 체결일(정한 날 또는 그 뒤 첫 거래일). 자료가 아직 없으면 null
+   last: 시즌 마지막 평가일. 지금 있는 진짜 회차 중 마지막 회차가 체결되는 주의 금요일 */
 export async function roundDays(env,newest){
  const rounds=await all(env.DB.prepare("SELECT round,submit_deadline,execution_date_kr,status,kind FROM rounds ORDER BY round"));
  const first=rounds.map(r=>r.execution_date_kr||"9999").sort()[0]||"9999";
  const days=(await all(env.DB.prepare("SELECT date FROM daily_candles_raw WHERE ticker=?1 AND source=?2 AND date>=?3 AND date<=?4 ORDER BY date").bind(ANCHOR,KR_SOURCE,first,newest))).map(x=>x.date);
  for(const r of rounds){r.end=zoned(r.submit_deadline);r.last=Number.isFinite(r.end)?kstDate(r.end):null;r.day=r.execution_date_kr&&r.last?days.find(d=>d>=r.execution_date_kr&&d>r.last)||null:null;}
- return {rounds,days};
+ const last=rounds.filter(r=>r.kind==="real"&&r.execution_date_kr).map(r=>[r.day||"",fridayOf(r.execution_date_kr)].sort()[1]).sort().pop()||null;
+ return {rounds,days,last};
 }
 /* limit: 한 번 예약에 처리할 참가자·날짜 수 */
 export async function settle(env,limit=40){
  const newest=(await env.DB.prepare("SELECT newest FROM collect_jobs WHERE ticker='*daily'").first())?.newest; if(!newest) return [];
  const subs=await all(env.DB.prepare("SELECT id,round,participant FROM submissions WHERE is_final=1 ORDER BY round")); 
- const {rounds,days}=await roundDays(env,newest), out=[];
+ const {rounds,days,last}=await roundDays(env,newest), out=[];
  if(!rounds.some(r=>r.day)) return out;
  if((await env.DB.prepare("SELECT COUNT(*) AS n FROM collect_jobs WHERE ticker<>'*daily' AND status IN ('pending','running')").first()).n) return out;
  const done=new Map((await all(env.DB.prepare("SELECT participant,MAX(date) AS d FROM daily_valuations GROUP BY participant"))).map(x=>[x.participant,x.d]));
  for(const p of [...new Set(subs.map(s=>s.participant))]){
   const mine=subs.filter(s=>s.participant===p), rs=rounds.filter(r=>r.kind===kindOf(p)), start=rs.filter(r=>r.day&&mine.some(s=>s.round===r.round)).map(r=>r.day).sort()[0];
   if(!start) continue;
-  for(const d of days.filter(d=>done.has(p)?d>done.get(p):d>=start)){
+  /* 진짜 참가자는 시즌 마지막 평가일까지만 셈한다. 다음 회차를 만들면 멈춘 날 다음부터 이어서 간다. 연습 참가자는 계속 간다. */
+  for(const d of days.filter(d=>kindOf(p)!=="real"||d<=last).filter(d=>done.has(p)?d>done.get(p):d>=start)){
    if(limit--<=0) return out;
    const r=await oneDay(env,p,d,mine,rs);
    if(r.wait){out.push(p+" "+d+" 확인 필요 "+r.wait.join(" "));break;}
