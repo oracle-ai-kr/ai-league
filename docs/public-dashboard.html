@@ -88,7 +88,7 @@ fetch("https://ai-league-api.cheaheechang.workers.dev/api/public/results").then(
  let h='<p class="muted">'+d.round+'회차 · 기준 날짜 '+d.as_of+' · 시작 자금 '+won(d.start_cash)+'</p>';
  h+='<table><tr><th>순위</th><th>AI</th><th>수익률</th><th>평가액</th><th>현금</th><th>보유</th></tr>';
  for(const s of d.standings){
-  h+='<tr><td><b>'+s.rank+'위</b></td><td><b>'+(NAMES[s.participant]||s.participant)+'</b></td>'+
+  h+='<tr><td><b>'+(s.rule_unmet?'규칙 미충족':s.rank+'위')+'</b></td><td><b>'+(NAMES[s.participant]||s.participant)+'</b></td>'+
   '<td class="'+(s.return>=0?'up':'down')+'">'+pct(s.return)+'</td><td>'+won(s.equity)+'</td><td>'+pct(s.cash_weight)+'</td>'+
   '<td>'+(s.holdings||[]).map(x=>esc(x.name)+' '+pct(x.weight)).join('<br>')+
   '<br><span class="muted">최대 낙폭 '+pct(s.max_drawdown)+' · 회전율 '+pct(s.turnover)+' · 평균 현금 '+pct(s.avg_cash_weight)+'</span>'+
