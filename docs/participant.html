@@ -151,8 +151,9 @@ function candle(b){
 /* ── 제출 ── */
 const blank=(t,w='')=>({ticker:t,name:nameOf(t),w:String(w),entry_type:'',weight_reason:'',exit_plan:'',orders:[]});
 const fromSub=s=>({items:(s.items||[]).map(i=>({...blank(i.ticker,i.weight),name:i.name||nameOf(i.ticker),entry_type:i.entry_type||'',weight_reason:i.weight_reason||'',exit_plan:i.exit_plan||'',orders:(i.orders||[]).map(o=>({kind:o.kind,price:String(o.price),weight:String(o.weight)}))})),basis:s.basis||''});
-/* 지금 비중을 1% 단위로 맞춘 처음 값. 지난 목표와 1%p 안쪽이면 지난 목표를 그대로 쓴다(1%p 미만 변경은 거절되므로). 합계가 100%를 넘으면 큰 것부터 1씩 줄인다 */
-function fromHold(){const it=P.holdings.map(h=>{if(row(h.ticker)?.halted&&h.weight>0)return {t:h.ticker,w:Math.min(50,haltTop(h.weight))};const w=Math.min(50,Math.max(1,Math.round(h.weight||0))),p=prevT(h.ticker);return {t:h.ticker,w:p!=null&&p<=50&&Math.abs(p-w)<1?p:w}});while(it.reduce((a,x)=>a+x.w,0)>100){const x=it.reduce((a,x)=>x.w>a.w?x:a);x.w=r4(x.w-1)}return {items:it.map(x=>blank(x.t,x.w)),basis:''}}
+/* 지금 비중을 1% 단위로 맞춘 처음 값. 뺐다가 다시 담을 때도 같은 값을 쓴다. 거래정지 종목은 지금 비중 그대로. 지난 목표와 1%p 안쪽이면 지난 목표를 그대로 쓴다(1%p 미만 변경은 거절되므로). 합계가 100%를 넘으면 큰 것부터 1씩 줄인다 */
+function startW(h){if(row(h.ticker)?.halted&&h.weight>0)return Math.min(50,haltTop(h.weight));const w=Math.min(50,Math.max(1,Math.round(h.weight||0))),p=prevT(h.ticker);return p!=null&&p<=50&&Math.abs(p-w)<1?p:w}
+function fromHold(){const it=P.holdings.map(h=>({t:h.ticker,w:startW(h)}));while(it.reduce((a,x)=>a+x.w,0)>100){const x=it.reduce((a,x)=>x.w>a.w?x:a);x.w=r4(x.w-1)}return {items:it.map(x=>blank(x.t,x.w)),basis:''}}
 const dkey=()=>'league-draft-'+P.participant+'-'+round();
 function start(fresh){
  OUT=null;ASK=null;DRAFT=false;const s=P.submission;let d=null;if(!fresh)try{d=JSON.parse(mem.get(dkey())||'null')}catch{}
@@ -241,7 +242,7 @@ async function send(){
 }
 function addItem(t){
  if(closed()||!SUM){go(2);return}
- F.skip=false;if(!F.items.some(i=>i.ticker===t)){F.items.push(blank(t,held(t)?Math.min(50,Math.max(1,Math.round(held(t).weight))):''));OUT=null;ASK=null;save()}
+ F.skip=false;if(!F.items.some(i=>i.ticker===t)){F.items.push(blank(t,held(t)?startW(held(t)):''));OUT=null;ASK=null;save()}
  go(2,true);const k=F.items.findIndex(i=>i.ticker===t),el=document.querySelector('[data-i="'+k+'"][data-f="w"]');if(el){el.scrollIntoView({block:'center'});el.focus()}
 }
 /* 브라우저마다 다른 영어 오류 대신, 어디가 왜 틀렸는지 한국어로 */
