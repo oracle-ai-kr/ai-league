@@ -10,18 +10,26 @@ const all=async q=>(await q.all()).results||[], r4=x=>Math.round(x*1e4)/1e4, SEA
 export async function publicSummary(env){return json({season:1,status:"준비 중",participants:["메타 뮤즈","클로드 듀엣","피클","구글 제미니","챗지피티 Dots"],note:"무료 공개용, 수익사업 아님"},200,env)}
 const seasonEnded=async env=>!!(await env.DB.prepare("SELECT 1 AS x FROM audit_logs WHERE action=? LIMIT 1").bind(SEASON_END).first());
 
+/* 그 회차를 발표할 때 보이던 마지막 날. 기록이 없으면 null(멈추지 않음) */
+const frozenAt=async(env,n)=>(await env.DB.prepare("SELECT json_extract(detail,'$.as_of') AS d FROM audit_logs WHERE action='round_revealed' AND json_extract(detail,'$.round')=? ORDER BY id LIMIT 1").bind(n).first())?.d||null;
+/* 누구나 보는 줄. 목표 현금 비중, 제출 시각, 주문 종류는 뺀다. 체결일 매매인지만 남긴다 */
+const openRow=(x,day)=>({...x,submission:x.submission&&{skip:x.submission.skip,basis:x.submission.basis},executions:x.executions.map(({kind,...e})=>({...e,on_execution_day:e.executed_on===day}))});
+export async function openResults(env,want){const r=await results(env,"real",want);return r.standings?{...r,standings:r.standings.map(x=>openRow(x,r.execution_date))}:r}
+export const openJson=(o,env)=>new Response(JSON.stringify(o),{headers:{"content-type":"application/json","cache-control":"public, max-age=60",...corsHeaders(env)}});
 /* 발표된 회차의 공개 내용. 다음 회차가 이미 체결됐어도 발표 전이면 새지 않게, 그 체결일 앞날까지의 기록만으로 보유를 다시 쌓는다.
-   순위는 참가자 모두의 셈이 끝난 마지막 날(as_of) 하나로 매긴다.
+   순위는 참가자 모두의 셈이 끝난 마지막 날(as_of) 하나로 매긴다. 발표한 뒤에는 발표를 누른 때의 as_of 에서 멈춘다(발표 기록 round_revealed 의 as_of).
+   그 뒤에 생긴 매매와 평가액은 다음 발표 때 나온다. 마지막 회차만은 시즌을 끝내면 마지막 평가일까지 다시 나아간다.
    2회차부터 그 회차에 아무것도 내지 않았고 체결일에 현금이 70%를 넘던 참가자는 rule_unmet 이 true 이고 순위(rank)가 null 이며 맨 뒤에 온다.
    더미(dummy: true)는 수익률 순서대로 같은 표에 섞이지만 순위는 null 이고, 참가자 순위도 밀리지 않는다.
    peek 는 주최자 화면(season.js)에서만 켠다. 체결됐지만 발표하지 않은 회차까지 본다. 공개 주소에서는 절대 켜지 않는다.
-   종목별 이유와 계획, 조건 주문은 공개하지 않는다. 제출에서 나가는 것은 현금 비중, 한 줄 근거(basis), 휴회 여부뿐이다. */
+   종목별 이유와 계획, 조건 주문은 공개하지 않는다. 공개 주소로 나갈 때는 openRow 로 목표 현금, 제출 시각, 주문 종류도 뺀다. */
 export async function results(env,kind,want,peek=false){
  const {rounds,days}=await roundDays(env,"9999-12-31"), mine=rounds.filter(r=>r.kind===kind), open=mine.filter(r=>r.status==="revealed"||peek&&r.status==="executed"), rd=want==null?open[open.length-1]:open.find(r=>r.round===want);
  const base={ok:true,revealed_rounds:open.map(r=>r.round)};
  if(!rd) return {...base,visible:false,reason:want==null||mine.some(r=>r.round===want)?"발표 전":"없는 회차"};
  const cap=mine.filter(r=>r.round>rd.round&&r.day).map(r=>r.day).sort()[0]||"9999";
- const vals=(await all(env.DB.prepare("SELECT participant,date,equity,cash FROM daily_valuations WHERE date<? ORDER BY participant,date").bind(cap))).filter(v=>kindOf(v.participant)===kind);
+ const ended=kind==="real"&&await seasonEnded(env), stop=peek||ended&&rd===open[open.length-1]?null:await frozenAt(env,rd.round);
+ const vals=(await all(env.DB.prepare("SELECT participant,date,equity,cash FROM daily_valuations WHERE date<?1 AND date<=?2 ORDER BY participant,date").bind(cap,stop||"9999"))).filter(v=>kindOf(v.participant)===kind);
  const by=new Map(); for(const v of vals){if(!by.has(v.participant)) by.set(v.participant,[]);by.get(v.participant).push(v);}
  const asOf=[...by.values()].map(a=>a[a.length-1].date).sort()[0]; if(!asOf) return {...base,visible:false,reason:"평가 기록 없음"};
  const [subs,exs,adj]=[
@@ -58,7 +66,7 @@ export async function results(env,kind,want,peek=false){
  for(const x of table){if(x.rule_unmet||x.dummy){x.rank=null;continue;} n++; x.rank=prev?.equity===x.equity?prev.rank:n; prev=x;}
  const out={...base,visible:true,round:rd.round,execution_date:rd.day,as_of:asOf,start_cash:START_CASH,standings:table};
  /* 전략 선언문은 시즌이 끝난 뒤에만 */
- if(kind==="real"&&await seasonEnded(env)) out.strategies=(await all(env.DB.prepare("SELECT participant,entry,exit,weight,cash FROM strategy_declarations"))).filter(x=>kindOf(x.participant)===kind);
+ if(ended) out.strategies=(await all(env.DB.prepare("SELECT participant,entry,exit,weight,cash FROM strategy_declarations"))).filter(x=>kindOf(x.participant)===kind);
  return out;
 }
 /* 순위와 함께 보이는 셋(모두 소수, 0.05 = 5%). v: 날짜순 평가 기록, ex: 그날까지의 모든 체결
@@ -71,7 +79,7 @@ export function stats(v,ex){
 const asked=req=>{const q=new URL(req.url).searchParams.get("round");return q===null?null:/^\d{1,3}$/.test(q)?Number(q):-1};
 /* 누구나. 진짜 회차 중 발표된 것만 */
 export async function publicResults(req,env){
- return new Response(JSON.stringify(await results(env,"real",asked(req))),{headers:{"content-type":"application/json","cache-control":"public, max-age=60",...corsHeaders(env)}});
+ return openJson(await openResults(env,asked(req)),env);
 }
 /* 주최자만. 공개 주소와 같은 내용에 participants(제출 내용 · 지금 계좌 · 전략 선언문)를 더한다. 발표 전 회차도 보이고, 그때는 revealed 가 false 이며 순위(standings)는 없다.
    내지 않았어도 전략을 선언한 참가자는 tries 0 으로 나온다. */
