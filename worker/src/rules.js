@@ -35,6 +35,8 @@ function basisErrors(s){
    현금 비중은 현금 ÷ (현금 + 보유)로 보고, 보유는 산 값과 지금 값 가운데 큰 쪽을 쓴다. 산 값을 함께 보아 주가가 내려서 70%를 넘은 것은 어긴 것으로 보지 않는다.
    지금 값을 함께 보아, 오른 종목을 목표 비중까지 줄여 산 값이 작아진 계좌를 어긴 것으로 보지 않는다. 비용과 수량 내림 때문에 0.1%p 는 봐준다. */
 export const MIN_ROUND=2, tooMuchCash=(cash,cost,value=0)=>cash/(cash+Math.max(cost,value))>0.701;
+/* 거래정지 종목에 적을 수 있는 가장 큰 비중: 지금 비중을 화면에 보이는 소수 둘째 자리에서 올린 값 */
+export const haltTop=w=>Math.ceil((w||0)*100-1e-6)/100;
 /* 최소 투자: 체결일에 실제로 들고 있을 몫만 센다. 종목마다 (목표 - 지정가로 기다리는 비중)과 이미 가진 몫(목표까지) 가운데 큰 쪽 */
 export const firmWeight=(items,now)=>items.reduce((a,i)=>a+Math.max(i.weight-sum((i.orders||[]).filter(o=>o.kind==="limit_buy")),Math.min(now?.get(i.ticker)||0,i.weight)),0);
 /* 휴회: {"skip":true,"basis":"휴회 사유"}. 포트폴리오를 그대로 두므로 비중 검사는 하지 않는다. ctx.cashHeavy: 지금 계좌의 현금이 70%를 넘는지 */
@@ -55,14 +57,15 @@ export function validateSubmission(s,ctx){
   else if(i.weight>50) errs.push("종목당 50% 초과: "+i.ticker);
   const isNew=!ctx.prevHoldings.has(i.ticker);
   const prevW=ctx.prevWeights?.get(i.ticker);
-  if(!isNew&&prevW!==undefined&&num(i.weight)){
+  /* 거래정지 종목은 체결일에 사고팔 수 없다. 가진 것은 지금 비중까지만 적을 수 있고, 지금 비중 그대로 적을 수 있게 최소 변경 1%p 는 보지 않는다. */
+  const stop=!isNew&&!!ctx.halted?.has(i.ticker), top=stop?haltTop(ctx.nowWeights?.get(i.ticker)):0;
+  if(!isNew&&!stop&&prevW!==undefined&&num(i.weight)){
    const diff=Math.abs(i.weight-prevW);
    if(diff>0.0001&&diff<1) errs.push("최소 변경 1%p: "+i.ticker);
   }
   if(isNew&&num(i.weight)&&i.weight<3) errs.push("신규 편입 최소 3%: "+i.ticker);
   if(isNew&&ctx.blocked.has(i.ticker)) errs.push("신규 편입 금지("+ctx.blocked.get(i.ticker)+"): "+i.ticker);
-  /* 거래정지 종목은 체결일에 사고팔 수 없다. 가진 것은 그대로 두거나 줄여 적을 수만 있다(1% 단위로 올려 적는 것까지는 봐준다). */
-  if(!isNew&&ctx.halted?.has(i.ticker)&&num(i.weight)&&i.weight>Math.ceil(ctx.nowWeights?.get(i.ticker)||0)) errs.push("거래정지 종목은 비중을 늘릴 수 없음: "+i.ticker);
+  if(stop&&num(i.weight)&&i.weight>top+1e-9) errs.push("거래정지 종목은 비중을 늘릴 수 없음(지금 "+top+"%까지): "+i.ticker);
   errs.push(...orderErrors(i));
   if(i.entry_type!==undefined&&!["돌파","눌림","역추세","기타"].includes(i.entry_type)) errs.push("entry_type 값 오류: "+i.ticker);
   for(const k of ["exit_plan","weight_reason"]) if(i[k]!==undefined&&(typeof i[k]!=="string"||i[k].length>200)) errs.push(k+"는 한 줄 문자열: "+i.ticker);

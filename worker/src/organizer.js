@@ -5,7 +5,7 @@ import {kindOf,kindOfRound,zoned,kstDate} from "./rounds.js";
 import {KR_SOURCE} from "./data/kr-public-api.js";
 import {dummyTag,dummyOf,dummyStatus} from "./dummy.js";
 import {results} from "./public.js";
-export const VERSION="7판";
+export const VERSION="8판";
 const all=async q=>(await q.all()).results||[], bad=(s,e,env)=>json({ok:false,errs:[e]},s,env), r4=x=>Math.round(x*1e4)/1e4;
 const isDate=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T00:00:00Z"));
 const group=(rows,k)=>{const m=new Map();for(const x of rows){const {[k]:id,...y}=x;if(!m.has(id)) m.set(id,[]);m.get(id).push(y);}return m};

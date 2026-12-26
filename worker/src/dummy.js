@@ -1,5 +1,5 @@
 /* 기준선 더미 넷. 진짜 회차에만 들어가고, 키가 없어 사람이 제출할 수 없다. 마감 1시간 전부터 5분마다 보아 아직 안 냈으면 고정 비중으로 낸다.
-   참가자와 같은 검사(rules.js)를 거친다. 신규 편입이 막힌 종목은 빼고 그 몫을 현금으로 둔다. 그 때문에 현금이 70%를 넘거나 종목이 없어질 때만 현금 상한을 보지 않는다.
+   참가자와 같은 검사(rules.js)를 거친다. 다만 고정 비중을 그대로 내야 하므로, 가진 종목이 거래정지일 때 비중을 늘리지 못하게 하는 검사는 보지 않는다(체결일에도 정지면 어차피 사고팔지 않는다). 신규 편입이 막힌 종목은 빼고 그 몫을 현금으로 둔다. 그 때문에 현금이 70%를 넘거나 종목이 없어질 때만 현금 상한을 보지 않는다.
    체결과 평가는 참가자와 같은 정산(settle.js)을 쓴다. 공식 순위에는 들어가지 않는다(public.js). */
 import {audit} from "./db.js";
 import {contextFor} from "./submit.js";
@@ -17,7 +17,7 @@ export const dummyTag=id=>{const d=dummyOf(id);return d?{dummy:true,name:d.name}
 const all=async q=>(await q.all()).results||[];
 /* 목표 가운데 이번 회차에 못 담는 것: 보유하지 않았고 신규 편입이 막힌 종목 */
 async function plan(env,d,round){
- const ctx=await contextFor(env,d.id,round), held=ctx.prevHoldings, blocked=ctx.blocked, items=[], out=[];
+ const ctx={...await contextFor(env,d.id,round),halted:new Set()}, held=ctx.prevHoldings, blocked=ctx.blocked, items=[], out=[];
  for(const [ticker,weight] of d.items) if(held.has(ticker)||!blocked.has(ticker)) items.push({ticker,weight}); else out.push({ticker,weight,reason:blocked.get(ticker)});
  const cash=100-items.reduce((a,i)=>a+i.weight,0), errs=validateSubmission({cash,items,basis:DUMMY_BASIS},out.length?{...ctx,round:1}:ctx);
  if(errs.length) throw Error("규칙에 걸림: "+errs.join(" / "));

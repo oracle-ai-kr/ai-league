@@ -37,7 +37,7 @@ footer{text-align:center;color:var(--dim);font-size:12px;padding:8px 0 40px}foot
 <button id="alert" hidden></button>
 <nav id="nav" hidden><div class="wrap" id="tabs"><button class="on">종합</button><button>AI 분석</button><button>비교</button><button>매매</button><button>내 매매</button><button>전략</button><button>운영</button></div></nav>
 <main class="wrap"><section id="gate"><h2>주최자 키 넣기</h2><form id="keyform"><label>주최자 키<input id="key" type="password" autocomplete="off"></label><button class="btn main wide">열기</button></form><p class="note">키는 이 탭에만 남고, 탭을 닫으면 지워집니다.</p><p class="box bad" id="gate-msg" role="alert" hidden></p></section><div id="page" hidden></div></main>
-<footer class="wrap">모든 시각은 한국 시각 · <a href="public-dashboard.html">공개 화면</a> · <a href="organizer.html">예전 운영 화면</a></footer>
+<footer class="wrap">모든 시각은 한국 시각 · <a href="public-dashboard.html">공개 화면</a> · <a href="organizer.html">예전 운영 화면</a><br>시세 자료: 금융위원회(공공데이터포털)</footer>
 <script>
 const API="https://ai-league-api.cheaheechang.workers.dev";
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -5,7 +5,7 @@
 import {json,corsHeaders} from "./http.js";
 import {audit,sha256Hex} from "./db.js";
 import {adjustDaily,tickerBars} from "./bars.js";
-import {INDEXES,indexBars} from "./market-index.js";
+import {INDEXES,indexBars,indexReady} from "./market-index.js";
 import {isHalted} from "./conditional.js";
 import {KR_SOURCE} from "./data/kr-public-api.js";
 import {kindOf,openRound,zoned,kstDate} from "./rounds.js";
@@ -129,7 +129,7 @@ export async function summaryView(req,env,who){
  const t=s.summary||{cols:SUMMARY_COLS,rows:await buildSummary(env,s.as_of,s.events,s.round)};
  if(u.searchParams.get("format")==="csv") return text(csv(t.cols,t.rows),env);
  const why=(await env.DB.prepare("SELECT ticker,kind,reason,source,checked_on FROM round_flags WHERE round=? ORDER BY ticker").bind(s.round).all()).results||[];
- return json({ok:true,round:s.round,as_of:s.as_of,frozen:s.frozen,frozen_at:s.frozen_at||null,sha256:s.sha256,count:t.rows.length,...t,flags:why.map(x=>({...x,kind:FLAG[x.kind]||x.kind}))},200,env);
+ return json({ok:true,round:s.round,as_of:s.as_of,frozen:s.frozen,frozen_at:s.frozen_at||null,sha256:s.sha256,count:t.rows.length,...t,flags:why.map(x=>({...x,kind:FLAG[x.kind]||x.kind})),index:await indexReady(env,s.as_of)},200,env);
 }
 export async function barsView(req,env,who){
  const u=new URL(req.url), q=u.searchParams, ticker=(q.get("ticker")||"").toUpperCase(), name=q.get("timeframe")||"daily", k=Object.hasOwn(TF,name)?TF[name]:null;

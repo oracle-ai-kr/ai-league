@@ -35,6 +35,8 @@ export async function indexBars(env,code,asOf){
  const b=buildBars(rows.map(r=>({...r,open:r.open*SCALE,high:r.high*SCALE,low:r.low*SCALE,close:r.close*SCALE})),[],asOf), back=r=>r&&r.map((v,i)=>i===0||i===5||v==null?v:Math.round(v)/SCALE);
  return {...b,d:b.d.map(back),w:b.w.map(back),m:b.m.map(back),week_in_progress:back(b.week_in_progress),month_in_progress:back(b.month_in_progress)};
 }
+/* 그 날짜까지 자료가 있는 지수의 이름들. 참가자 화면이 지수 단추를 보여 줄지 정할 때 쓴다 */
+export const indexReady=async(env,asOf)=>((await env.DB.prepare("SELECT DISTINCT ticker FROM daily_candles_raw WHERE source=? AND date<=? ORDER BY ticker").bind(IDX_SOURCE,asOf).all()).results||[]).map(x=>x.ticker).filter(t=>INDEXES[t]);
 /* 공개 그래프용: 첫 체결일 종가를 0으로 놓고 견줄 수 있게 그날부터의 종가. 없으면 null */
 export async function indexCloses(env,from,to){
  const r=(await env.DB.prepare("SELECT ticker,date,close FROM daily_candles_raw WHERE source=? AND date>=? AND date<=? ORDER BY date").bind(IDX_SOURCE,from,to).all()).results||[], out={};
