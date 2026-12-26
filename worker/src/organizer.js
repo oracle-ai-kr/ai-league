@@ -4,7 +4,8 @@ import {audit} from "./db.js";
 import {kindOf,kindOfRound,zoned,kstDate} from "./rounds.js";
 import {KR_SOURCE} from "./data/kr-public-api.js";
 import {dummyTag,dummyOf,dummyStatus} from "./dummy.js";
-export const VERSION="4판";
+import {results} from "./public.js";
+export const VERSION="5판";
 const all=async q=>(await q.all()).results||[], bad=(s,e,env)=>json({ok:false,errs:[e]},s,env), r4=x=>Math.round(x*1e4)/1e4;
 const isDate=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T00:00:00Z"));
 const group=(rows,k)=>{const m=new Map();for(const x of rows){const {[k]:id,...y}=x;if(!m.has(id)) m.set(id,[]);m.get(id).push(y);}return m};
@@ -51,14 +52,15 @@ export async function viewsView(req,env){
  return json({ok:true,round:n,participants:[...g].map(([participant,views])=>({participant,count:views.length,views}))},200,env);
 }
 const body=async req=>{try{const b=await req.json();return b&&typeof b==="object"?b:null}catch{return null}};
-/* 발표. 체결 완료된 회차만 */
+/* 발표. 체결 완료된 회차만. 이때 보이던 마지막 날(as_of)을 함께 적어 두고, 공개 수치는 거기서 멈춘다(public.js) */
 export async function reveal(req,env,who){
  const n=Number(new URL(req.url).searchParams.get("round")), rd=await env.DB.prepare("SELECT status FROM rounds WHERE round=?").bind(Number.isInteger(n)?n:-1).first();
  if(!rd) return bad(404,"없는 회차",env);
  if(rd.status==="revealed") return json({ok:true,already:true,round:n},200,env);
  if(rd.status!=="executed") return bad(409,"아직 체결 전. 체결일 종가가 들어온 뒤에 발표할 수 있음",env);
- await env.DB.prepare("UPDATE rounds SET status='revealed' WHERE round=? AND status='executed'").bind(n).run();
- await audit(env,who.id,"round_revealed",{round:n}); return json({ok:true,round:n},200,env);
+ const as_of=(await results(env,kindOfRound(n),n,true)).as_of||null;
+ await env.DB.batch([env.DB.prepare("UPDATE rounds SET status='revealed' WHERE round=? AND status='executed'").bind(n),env.DB.prepare("INSERT INTO audit_logs (actor,action,detail) VALUES (?,?,?)").bind(who.id,"round_revealed",JSON.stringify({round:n,as_of}))]);
+ return json({ok:true,round:n,as_of},200,env);
 }
 /* 회차 만들기와 날짜 고치기. 제출이 하나라도 있거나 자료가 고정된 회차는 고칠 수 없다. 901번부터는 연습 회차. */
 export async function putRound(req,env,who){
