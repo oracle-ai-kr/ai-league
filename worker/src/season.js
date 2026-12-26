@@ -10,7 +10,7 @@ import {DUMMIES,dummyOf,dummyTag} from "./dummy.js";
 import {START_CASH,units,qty} from "./pipeline.js";
 import {KR_SOURCE} from "./data/kr-public-api.js";
 const all=async q=>(await q.all()).results||[], pct=x=>Math.round(x*1e4)/100;
-const registered=env=>{try{return Object.values(JSON.parse(env.KEY_HASHES||"{}")).filter(x=>x.role==="participant").map(x=>x.id)}catch{return []}};
+export const registered=env=>{try{return Object.values(JSON.parse(env.KEY_HASHES||"{}")).filter(x=>x.role==="participant").map(x=>x.id)}catch{return []}};
 export async function seasonView(req,env){
  const kind=new URL(req.url).searchParams.get("kind")??"real"; if(kind!=="real"&&kind!=="test") return json({ok:false,errs:["kind 는 real 또는 test"]},400,env);
  const rounds=(await roundDays(env,"9999-12-31")).rounds.filter(r=>r.kind===kind), table=await results(env,kind,null,true), asOf=table.as_of||null, real=x=>kindOf(x)===kind;
