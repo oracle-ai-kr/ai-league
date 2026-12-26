@@ -19,6 +19,7 @@ fetch(API+"/api/public/results").then(r=>r.json()).then(d=>{
  const meta=document.getElementById("meta"),list=document.getElementById("list");
  if(!d.visible){meta.textContent="아직 발표 전입니다.";return}
  meta.textContent=d.round+"회차 · 기준 날짜 "+d.as_of+" · 시작 자금 "+won(d.start_cash);
+ if(d.round===1&&d.as_of===d.execution_date)meta.after(el("p","1회차는 출발선입니다. 체결일 종가 기준이라 수익률 차이는 거래 비용 수준입니다."));
  for(const s of d.standings){
   const card=el("div",null,"card");if(isDummy(s)){card.style.color="#667085";card.style.background="#f2f4f7"}
   card.append(el("span",rankLabel(s),"rank"),el("span",NAMES[s.participant]||s.participant,"name"));
