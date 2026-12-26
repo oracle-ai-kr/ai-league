@@ -5,7 +5,7 @@ import {kindOf,kindOfRound,zoned,kstDate} from "./rounds.js";
 import {KR_SOURCE} from "./data/kr-public-api.js";
 import {dummyTag,dummyOf,dummyStatus} from "./dummy.js";
 import {results} from "./public.js";
-export const VERSION="6판";
+export const VERSION="7판";
 const all=async q=>(await q.all()).results||[], bad=(s,e,env)=>json({ok:false,errs:[e]},s,env), r4=x=>Math.round(x*1e4)/1e4;
 const isDate=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T00:00:00Z"));
 const group=(rows,k)=>{const m=new Map();for(const x of rows){const {[k]:id,...y}=x;if(!m.has(id)) m.set(id,[]);m.get(id).push(y);}return m};
@@ -42,8 +42,9 @@ export async function statusView(req,env){
  const daily=await env.DB.prepare("SELECT newest,msg,updated_at FROM collect_jobs WHERE ticker='*daily'").first();
  const review=await all(env.DB.prepare(`SELECT e.ticker,u.name,e.date,e.prev_close,e.base_price,e.prev_shares,e.shares,e.note FROM price_events e LEFT JOIN universe_tickers u ON u.ticker=e.ticker
   WHERE e.status='review' AND e.source=?1 AND e.date>=(SELECT MIN(execution_date_kr) FROM rounds) AND (e.ticker IN (SELECT ticker FROM holdings) OR e.ticker IN (SELECT ticker FROM submission_items i JOIN submissions s ON s.id=i.submission_id WHERE s.is_final=1)) ORDER BY e.date`).bind(KR_SOURCE));
+ const index=await env.DB.prepare("SELECT newest,msg FROM collect_jobs WHERE ticker='*index'").first();
  const dummies=await dummyStatus(env,rounds);
- return json({ok:true,worker_version:VERSION,data_until:daily?.newest||null,data_msg:daily?.msg||null,rounds:rounds.map(r=>({...r,submitted:(subs.get(r.round)||[]).filter(x=>!dummyOf(x.participant)).map(x=>({...x,skip:!!x.skip})),dummies:dummies.get(r.round)||[]})),settled,review},200,env);
+ return json({ok:true,worker_version:VERSION,data_until:daily?.newest||null,data_msg:daily?.msg||null,index_until:index?.newest||null,index_msg:index?.msg||null,rounds:rounds.map(r=>({...r,submitted:(subs.get(r.round)||[]).filter(x=>!dummyOf(x.participant)).map(x=>({...x,skip:!!x.skip})),dummies:dummies.get(r.round)||[]})),settled,review},200,env);
 }
 /* 상세 봉을 누가 무엇을 봤는지. 주최자만 */
 export async function viewsView(req,env){
@@ -100,7 +101,8 @@ export async function accountOf(env,id){
  const hold=await all(env.DB.prepare("SELECT h.ticker,u.name,h.quantity,h.avg_price,(SELECT close FROM daily_candles_raw d WHERE d.ticker=h.ticker AND d.source=?2 AND d.date<=?3 ORDER BY d.date DESC LIMIT 1) AS close FROM holdings h LEFT JOIN universe_tickers u ON u.ticker=h.ticker WHERE h.participant=?1 AND h.quantity>0 ORDER BY h.ticker").bind(id,KR_SOURCE,v?.date||""));
  return {as_of:v?.date||null,equity:v?.equity??null,cash:v?.cash??null,holdings:hold.map(h=>({...h,weight:v?.equity>0?r4(h.quantity*h.close/v.equity*100):null}))};
 }
-/* 참가자 본인 것: 열린 회차에 낸 내용, 현금, 보유 종목, 살아 있는 주문, 자기가 낸 전략 설명(없으면 null) */
+/* 참가자 본인 것: 열린 회차에 낸 내용, 현금, 보유 종목, 살아 있는 주문, 자기가 낸 전략 설명(없으면 null)
+   prev_targets: 최소 변경 1%p 를 견주는 지난 제출의 목표 비중. reserved: 지정가 매수에 묶인 돈(원). fees: 지금까지 낸 비용(원). viewed: 이번 회차에 연 새 종목. history: 지난 회차에 낸 것과 체결된 것 */
 export async function myView(env,who){
  const open=await env.DB.prepare("SELECT round,submit_deadline FROM rounds WHERE status='open' AND kind=? ORDER BY round LIMIT 1").bind(kindOf(who.id)).first();
  const submission=open?(await finalSubs(env,open.round,who.id)).map(({participant,...s})=>({round:open.round,...s}))[0]||null:null;
@@ -108,7 +110,12 @@ export async function myView(env,who){
  const orders=await all(env.DB.prepare("SELECT s.round,o.ticker,u.name,o.seq,o.kind,o.price,o.price_now,o.weight,o.status,o.note FROM submission_orders o JOIN submissions s ON s.id=o.submission_id LEFT JOIN universe_tickers u ON u.ticker=o.ticker WHERE s.participant=? AND s.is_final=1 AND o.status='active' ORDER BY o.ticker,o.seq").bind(who.id));
  const last=await env.DB.prepare("SELECT id,round,received_at,cash FROM submissions WHERE participant=? AND is_final=1 ORDER BY round DESC LIMIT 1").bind(who.id).first();
  const plan=await env.DB.prepare("SELECT entry,exit,weight,cash FROM strategy_declarations WHERE participant=?").bind(who.id).first();
- const used=open?(await env.DB.prepare("SELECT COUNT(*) AS n FROM bar_views WHERE round=? AND participant=?").bind(open.round,who.id).first()).n:0;
+ const viewed=open?await all(env.DB.prepare("SELECT v.ticker,u.name FROM bar_views v LEFT JOIN universe_tickers u ON u.ticker=v.ticker WHERE v.round=? AND v.participant=? ORDER BY v.first_at,v.ticker").bind(open.round,who.id)):[], used=viewed.length;
+ const past=await all(env.DB.prepare("SELECT round FROM submissions WHERE participant=?1 AND is_final=1 AND (?2 IS NULL OR round<?2) ORDER BY round DESC").bind(who.id,open?.round??null));
+ const exs=await all(env.DB.prepare("SELECT e.round,e.executed_on AS date,e.ticker,u.name,e.side,e.kind,e.price,e.quantity,e.amount,e.fee FROM executions e LEFT JOIN universe_tickers u ON u.ticker=e.ticker WHERE e.participant=? ORDER BY e.id").bind(who.id));
+ const mine=await Promise.all(past.map(async r=>{const {participant,...s}=(await finalSubs(env,r.round,who.id))[0];return {round:r.round,...s}})), rounds=[...new Set([...mine.map(m=>m.round),...exs.map(e=>e.round)])].sort((a,b)=>b-a);
+ const history=rounds.map(n=>({round:n,submission:mine.find(m=>m.round===n)||null,executions:exs.filter(e=>e.round===n).map(({round,...e})=>e)})), prev=mine.find(m=>!m.skip);
+ const reserved=await env.DB.prepare("SELECT SUM(o.budget) AS b FROM submission_orders o JOIN submissions s ON s.id=o.submission_id WHERE s.participant=? AND s.is_final=1 AND o.status='active' AND o.kind='limit_buy'").bind(who.id).first();
  return json({ok:true,participant:who.id,open_round:open||null,last_submission:last?{receipt:last.id,round:last.round,received_at:last.received_at}:null,submission,
-  ...await accountOf(env,who.id),orders,new_used:used,new_limit:20,strategy:plan||null},200,env);
+  ...await accountOf(env,who.id),orders,new_used:used,new_limit:20,viewed,strategy:plan||null,prev_targets:prev?Object.fromEntries(prev.items.map(i=>[i.ticker,i.weight])):null,reserved:reserved?.b||0,fees:exs.reduce((a,e)=>a+(e.fee||0),0),history},200,env);
 }
