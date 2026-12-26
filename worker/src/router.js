@@ -4,6 +4,7 @@ import {submit} from "./submit.js";
 import {publicSummary,publicResults,previewResults,endSeason} from "./public.js";
 import {organizerView,statusView,viewsView,reveal,putRound,decideEvent,myView} from "./organizer.js";
 import {seasonView} from "./season.js";
+import {publicSeason} from "./public-season.js";
 import {declareStrategy} from "./strategy.js";
 import {summaryView,barsView,freezeRound} from "./packet.js";
 const ready=async(env,f)=>{try{return await f()}catch(e){if(/no such (table|column)|has no column/i.test(String(e?.message||e))) return json({ok:false,errs:["표가 아직 준비되지 않음"]},503,env);throw e}};
@@ -13,6 +14,7 @@ export async function route(req,env){
   const u=new URL(req.url);
   if(u.pathname==="/api/public/summary") return await publicSummary(env);
   if(u.pathname==="/api/public/results"&&req.method==="GET") return await ready(env,()=>publicResults(req,env));
+  if(u.pathname==="/api/public/season"&&req.method==="GET") return await ready(env,()=>publicSeason(req,env));
   if(u.pathname==="/api/submit"&&req.method==="POST"){
    const a=await requireRole(req,env,"participant");
    if(a.error) return a.error;
