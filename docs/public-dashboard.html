@@ -129,6 +129,8 @@ fetch("https://ai-league-api.cheaheechang.workers.dev/api/public/results").then(
  const box=document.getElementById('public-body');
  if(!d.visible){box.textContent='아직 발표 전입니다. 첫 발표 뒤 이곳에 순위와 보유 종목이 나옵니다.';return}
  let h='<p class="muted">'+d.round+'회차 · 기준 날짜 '+d.as_of+' · 시작 자금 '+won(d.start_cash)+'<br>발표할 때의 값이며, 다음 발표 때 바뀝니다.</p>';
+ // 1회차를 체결일 종가로 발표했을 때만. 늦게 발표해 며칠 성과가 들어 있으면 맞지 않는 말이라 빼 둔다
+ if(d.round===1&&d.as_of===d.execution_date)h+='<p><b>1회차는 출발선입니다. 체결일 종가 기준이라 수익률 차이는 거래 비용 수준입니다.</b></p>';
  h+='<table><tr><th>순위</th><th>AI</th><th>수익률</th><th>평가액</th><th>현금</th><th>보유</th></tr>';
  for(const s of d.standings){
   h+='<tr'+(isDummy(s)?' class="dummy"':'')+'><td><b>'+rankLabel(s)+'</b></td><td><b>'+(NAMES[s.participant]||s.participant)+'</b></td>'+
