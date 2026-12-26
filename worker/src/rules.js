@@ -1,5 +1,5 @@
 // 회차·마감·신규 여부는 서버가 정한다. 클라이언트 body 값을 믿지 않는다.
-// ctx: {round, universe:Set(국내 명단), blocked:Map(종목 → 신규 편입을 막는 까닭), prevHoldings:Set, prevWeights:Map}
+// ctx: {round, universe:Set(국내 명단), blocked:Map(종목 → 신규 편입을 막는 까닭), halted:Set(거래정지), prevHoldings:Set, prevWeights:Map(지난 제출의 목표), nowWeights:Map(지금 보유 비중 %)}
 export const ORDER_KINDS=["limit_buy","stop","target"], MAX_SIDE=3, MAX_BASIS=200;
 /* 한 줄 근거: 줄바꿈과 겹친 빈칸은 한 칸으로 */
 export const cleanBasis=v=>typeof v==="string"?v.replace(/\s+/g," ").trim():"";
@@ -35,6 +35,8 @@ function basisErrors(s){
    현금 비중은 현금 ÷ (현금 + 보유)로 보고, 보유는 산 값과 지금 값 가운데 큰 쪽을 쓴다. 산 값을 함께 보아 주가가 내려서 70%를 넘은 것은 어긴 것으로 보지 않는다.
    지금 값을 함께 보아, 오른 종목을 목표 비중까지 줄여 산 값이 작아진 계좌를 어긴 것으로 보지 않는다. 비용과 수량 내림 때문에 0.1%p 는 봐준다. */
 export const MIN_ROUND=2, tooMuchCash=(cash,cost,value=0)=>cash/(cash+Math.max(cost,value))>0.701;
+/* 최소 투자: 체결일에 실제로 들고 있을 몫만 센다. 종목마다 (목표 - 지정가로 기다리는 비중)과 이미 가진 몫(목표까지) 가운데 큰 쪽 */
+export const firmWeight=(items,now)=>items.reduce((a,i)=>a+Math.max(i.weight-sum((i.orders||[]).filter(o=>o.kind==="limit_buy")),Math.min(now?.get(i.ticker)||0,i.weight)),0);
 /* 휴회: {"skip":true,"basis":"휴회 사유"}. 포트폴리오를 그대로 두므로 비중 검사는 하지 않는다. ctx.cashHeavy: 지금 계좌의 현금이 70%를 넘는지 */
 export const isSkip=s=>s?.skip===true;
 export function validateSubmission(s,ctx){
@@ -59,6 +61,8 @@ export function validateSubmission(s,ctx){
   }
   if(isNew&&num(i.weight)&&i.weight<3) errs.push("신규 편입 최소 3%: "+i.ticker);
   if(isNew&&ctx.blocked.has(i.ticker)) errs.push("신규 편입 금지("+ctx.blocked.get(i.ticker)+"): "+i.ticker);
+  /* 거래정지 종목은 체결일에 사고팔 수 없다. 가진 것은 그대로 두거나 줄여 적을 수만 있다(1% 단위로 올려 적는 것까지는 봐준다). */
+  if(!isNew&&ctx.halted?.has(i.ticker)&&num(i.weight)&&i.weight>Math.ceil(ctx.nowWeights?.get(i.ticker)||0)) errs.push("거래정지 종목은 비중을 늘릴 수 없음: "+i.ticker);
   errs.push(...orderErrors(i));
   if(i.entry_type!==undefined&&!["돌파","눌림","역추세","기타"].includes(i.entry_type)) errs.push("entry_type 값 오류: "+i.ticker);
   for(const k of ["exit_plan","weight_reason"]) if(i[k]!==undefined&&(typeof i[k]!=="string"||i[k].length>200)) errs.push(k+"는 한 줄 문자열: "+i.ticker);
@@ -69,5 +73,7 @@ export function validateSubmission(s,ctx){
  // 현금 상한·종목 수 검사는 제출 때만. 주 중 손절로 현금이 늘어나는 건 허용.
  // 현금 상한: 1회차 0~100%, 2회차부터 0~70%(최소 30% 투자, 최소 1종목)
  if(ctx.round>=MIN_ROUND&&(s.cash>70||items.length<1)) errs.push(MIN_ROUND+"회차부터 현금 70% 이하, 최소 1종목");
+ /* 닿지 않을 지정가만 걸어 최소 투자를 피하지 못하게 */
+ if(!errs.length&&ctx.round>=MIN_ROUND){const f=Math.round(firmWeight(items,ctx.nowWeights)*100)/100;if(f<30) errs.push(MIN_ROUND+"회차부터 지정가로 기다리는 비중을 빼고 30% 이상 투자 필요 (지금 "+f+"%)");}
  return [...errs,...basisErrors(s)];
 }
