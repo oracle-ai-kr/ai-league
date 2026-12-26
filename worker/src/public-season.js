@@ -20,5 +20,6 @@ export async function publicSeason(req,env){
     return {round:r.round,state:!x.submission?"none":x.submission.skip?"skipped":"submitted",rank:x.rank,rule_unmet:x.rule_unmet,basis:x.submission?.basis??null,equity:x.equity,return:x.return,cash_weight:x.cash_weight,holdings:x.holdings.map(h=>({ticker:h.ticker,name:h.name,weight:h.weight}))};}),
    executions:exs.filter(e=>e.participant===p&&day.has(e.round)).map(({participant,weight,...e})=>({...e,weight:r4(weight),on_execution_day:e.date===day.get(e.round)}))};
  });
- return openJson({ok:true,visible:true,round:now.round,as_of:now.as_of,start_cash:now.start_cash,season_ended:!!now.strategies,rounds:each.map(r=>({round:r.round,execution_date:r.execution_date,as_of:r.as_of})),participants},env);
+ const total=(await env.DB.prepare("SELECT COUNT(*) AS n FROM rounds WHERE kind='real'").first()).n;
+ return openJson({ok:true,visible:true,round:now.round,total_rounds:total,as_of:now.as_of,start_cash:now.start_cash,season_ended:!!now.strategies,rounds:each.map(r=>({round:r.round,execution_date:r.execution_date,as_of:r.as_of})),participants},env);
 }
