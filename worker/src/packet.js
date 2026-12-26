@@ -1,30 +1,32 @@
 /* 참가 자료: 요약표(350줄)와 고른 종목의 상세 봉, 그리고 회차 자료 고정.
-   요약표의 수익률과 이동평균선까지의 거리는 소수다(0.04 = 4%). 셈은 조정 봉, 종가는 기준 날짜의 실제 종가.
+   요약표의 수익률, 이동평균선까지의 거리, range20 은 소수다(0.04 = 4%). market_cap(종가 × 상장주식수)과 value20(최근 20일 종가 × 거래량의 평균)은 억원.
+   range20 은 거래가 있던 최근 20일의 (고가 - 저가) ÷ 전날 종가의 평균. 셈은 조정 봉, 종가는 기준 날짜의 실제 종가.
    참가자는 고정된 회차 자료만 본다. 주최자는 고정 전에도 as_of 를 적어 미리 볼 수 있다. */
 import {json,corsHeaders} from "./http.js";
 import {audit,sha256Hex} from "./db.js";
 import {adjustDaily,tickerBars} from "./bars.js";
+import {INDEXES,indexBars} from "./market-index.js";
 import {isHalted} from "./conditional.js";
 import {KR_SOURCE} from "./data/kr-public-api.js";
 import {kindOf,openRound,zoned,kstDate} from "./rounds.js";
 export const MARKET="KR", MAX_NEW=20;
-export const SUMMARY_COLS=["ticker","name","market","close","ret5","ret20","ret60","ma20_dist","ma60_dist","ma200_dist","volume_multiple","halted","data_missing","flag"];
+export const SUMMARY_COLS=["ticker","name","market","close","ret5","ret20","ret60","ma20_dist","ma60_dist","ma200_dist","volume_multiple","market_cap","value20","range20","halted","data_missing","flag"];
 const FLAG={managed:"관리종목",delisting:"상장폐지 예고"};
 const TF={daily:"d",weekly:"w",monthly:"m"}, CHUNK=50, BACK_DAYS=420, HOUR=3600e3;
 const r4=x=>x==null||!Number.isFinite(x)?null:Math.round(x*1e4)/1e4;
 const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"");
 
-/* 그 회차에 신규 편입을 막는 종목: 종목 → 까닭. 자료가 고정됐으면 고정된 요약표의 표시만 보고, 고정 전이면 지금까지 받은 명단을 본다. */
+/* 그 회차에 신규 편입을 막는 종목: 종목 → 까닭. 자료가 고정됐으면 고정된 요약표의 표시만 보고, 고정 전이면 지금까지 받은 명단을 본다. 거래정지 종목은 out.halted 에도 넣는다. */
 export async function entryBlocks(env,round){
- const s=await snapshot(env,round), out=new Map();
+ const s=await snapshot(env,round), out=new Map(); out.halted=new Set(); out.frozen=!!s;
  if(!s){for(const [t,f] of await roundFlags(env,round)) out.set(t,f);return out;}
- const {cols,rows}=JSON.parse(s.summary), m=cols.indexOf("data_missing"), f=cols.indexOf("flag");
- for(const r of rows){if(r[m]) out.set(r[0],"자료 수집 실패");if(r[f]) out.set(r[0],r[f]);}
+ const {cols,rows}=JSON.parse(s.summary), m=cols.indexOf("data_missing"), f=cols.indexOf("flag"), h=cols.indexOf("halted");
+ for(const r of rows){if(r[h]){out.set(r[0],"거래정지");out.halted.add(r[0]);}if(r[m]) out.set(r[0],"자료 수집 실패");if(r[f]) out.set(r[0],r[f]);}
  return out;
 }
 const roundFlags=async(env,round)=>new Map(((await env.DB.prepare("SELECT ticker,kind FROM round_flags WHERE round=?").bind(round).all()).results||[]).map(x=>[x.ticker,FLAG[x.kind]||x.kind]));
 /* 한 종목 한 줄. rows 는 기준 날짜까지의 원주가(날짜순), events 는 그 종목의 기준가 변경 목록. 자료가 없으면 null. */
-export function summaryRow(t,rows,events,asOf,failed=false,flag=""){
+export function summaryRow(t,rows,events,asOf,failed=false,flag="",shares=null){
  if(!rows.length) return null;
  const a=adjustDaily(rows,events), n=a.length, last=rows[n-1], c=a[n-1].close;
  const ret=k=>n>k?r4(c/a[n-1-k].close-1):null;
@@ -32,22 +34,24 @@ export function summaryRow(t,rows,events,asOf,failed=false,flag=""){
  /* 기준 날짜에 봉이 없거나 수집이 멈춘 종목은 data_missing. 거래정지일에는 봉이 있으므로 서로 다르다. 종가와 거래정지는 마지막으로 들어온 봉의 것. */
  const halted=isHalted(last), missing=failed||last.date<asOf;
  let vol=null; if(!halted&&!missing&&n>20){let s=0;for(let i=n-21;i<n-1;i++) s+=a[i].volume;vol=s>0?r4(a[n-1].volume/(s/20)):null}
- return [t.ticker,t.name||t.ticker,t.market,last.close,ret(5),ret(20),ret(60),dist(20),dist(60),dist(200),vol,halted,missing,flag];
+ const cap=shares>0?Math.round(last.close*shares/1e8):null, r20=rows.slice(-20), val=r20.length===20?Math.round(r20.reduce((s,x)=>s+x.close*x.volume,0)/20/1e7)/10:null;
+ const moves=[]; for(let i=n-1;i>0&&moves.length<20;i--) if(a[i].volume>0&&a[i-1].close>0) moves.push((a[i].high-a[i].low)/a[i-1].close); const range=moves.length===20?r4(moves.reduce((s,x)=>s+x,0)/20):null;
+ return [t.ticker,t.name||t.ticker,t.market,last.close,ret(5),ret(20),ret(60),dist(20),dist(60),dist(200),vol,cap,val,range,halted,missing,flag];
 }
 const krTickers=async env=>(await env.DB.prepare("SELECT ticker,name,market FROM universe_tickers WHERE market IN ('KOSPI','KOSDAQ') ORDER BY ticker").all()).results||[];
 const krEvents=async(env,asOf)=>(await env.DB.prepare("SELECT ticker,date,prev_close,base_price FROM price_events WHERE source=?1 AND date<=?2 AND status<>'ignored' ORDER BY ticker,date").bind(KR_SOURCE,asOf).all()).results||[];
 export async function buildSummary(env,asOf,events,round){
  const tickers=await krTickers(env), ev=new Map(), out=[], flags=await roundFlags(env,round);
+ const shares=new Map(((await env.DB.prepare("SELECT ticker,last_shares FROM collect_jobs WHERE last_shares>0").all()).results||[]).map(x=>[x.ticker,x.last_shares]));
  const failed=new Set(((await env.DB.prepare("SELECT ticker FROM collect_jobs WHERE status='error'").all()).results||[]).map(x=>x.ticker));
  for(const e of events){if(!ev.has(e.ticker)) ev.set(e.ticker,[]);ev.get(e.ticker).push(e);}
  const from=new Date(Date.parse(asOf+"T00:00:00Z")-BACK_DAYS*864e5).toISOString().slice(0,10);
  for(let i=0;i<tickers.length;i+=CHUNK){
   const part=tickers.slice(i,i+CHUNK), by=new Map(part.map(t=>[t.ticker,[]]));
-  const q=await env.DB.prepare("SELECT ticker,date,open,close,volume FROM daily_candles_raw WHERE ticker IN (SELECT value FROM json_each(?1)) AND source=?2 AND date>=?3 AND date<=?4 ORDER BY ticker,date")
+  const q=await env.DB.prepare("SELECT ticker,date,open,high,low,close,volume FROM daily_candles_raw WHERE ticker IN (SELECT value FROM json_each(?1)) AND source=?2 AND date>=?3 AND date<=?4 ORDER BY ticker,date")
    .bind(JSON.stringify(part.map(t=>t.ticker)),KR_SOURCE,from,asOf).all();
-  /* 고가·저가는 요약표에 안 쓴다. adjustDaily 가 NaN 을 내지 않게 종가로 채운다. */
-  for(const x of q.results||[]) by.get(x.ticker).push({...x,high:x.close,low:x.close});
-  for(const t of part){const r=summaryRow(t,by.get(t.ticker),ev.get(t.ticker)||[],asOf,failed.has(t.ticker),flags.get(t.ticker)||"");if(r) out.push(r);}
+  for(const x of q.results||[]) by.get(x.ticker).push(x);
+  for(const t of part){const r=summaryRow(t,by.get(t.ticker),ev.get(t.ticker)||[],asOf,failed.has(t.ticker),flags.get(t.ticker)||"",shares.get(t.ticker));if(r) out.push(r);}
  }
  return out;
 }
@@ -114,7 +118,7 @@ async function scope(u,env,who){
   if(!s) return {bad:fail(409,"아직 회차 자료가 고정되지 않음",env)};
   if(want&&want!==s.as_of) return {bad:fail(409,"이 회차의 기준 날짜는 "+s.as_of,env)};
  }
- if(s&&(!want||want===s.as_of)) return {round,as_of:s.as_of,frozen:true,sha256:s.sha256,summary:JSON.parse(s.summary),events:JSON.parse(s.events)};
+ if(s&&(!want||want===s.as_of)) return {round,as_of:s.as_of,frozen:true,frozen_at:s.created_at,sha256:s.sha256,summary:JSON.parse(s.summary),events:JSON.parse(s.events)};
  const newest=(await env.DB.prepare("SELECT newest FROM collect_jobs WHERE ticker='*daily'").first())?.newest, asOf=want||newest;
  if(!asOf||asOf>newest) return {bad:fail(409,"아직 없는 날짜. 가장 최근은 "+newest,env)};
  return {round,as_of:asOf,frozen:false,sha256:null,events:await krEvents(env,asOf)};
@@ -124,12 +128,19 @@ export async function summaryView(req,env,who){
  const u=new URL(req.url), s=await scope(u,env,who); if(s.bad) return s.bad;
  const t=s.summary||{cols:SUMMARY_COLS,rows:await buildSummary(env,s.as_of,s.events,s.round)};
  if(u.searchParams.get("format")==="csv") return text(csv(t.cols,t.rows),env);
- return json({ok:true,round:s.round,as_of:s.as_of,frozen:s.frozen,sha256:s.sha256,count:t.rows.length,...t},200,env);
+ const why=(await env.DB.prepare("SELECT ticker,kind,reason,source,checked_on FROM round_flags WHERE round=? ORDER BY ticker").bind(s.round).all()).results||[];
+ return json({ok:true,round:s.round,as_of:s.as_of,frozen:s.frozen,frozen_at:s.frozen_at||null,sha256:s.sha256,count:t.rows.length,...t,flags:why.map(x=>({...x,kind:FLAG[x.kind]||x.kind}))},200,env);
 }
 export async function barsView(req,env,who){
  const u=new URL(req.url), q=u.searchParams, ticker=(q.get("ticker")||"").toUpperCase(), name=q.get("timeframe")||"daily", k=Object.hasOwn(TF,name)?TF[name]:null;
  if(!k) return fail(400,"timeframe 은 daily, weekly, monthly",env);
  const s=await scope(u,env,who); if(s.bad) return s.bad;
+ /* 지수는 새 종목 20개에 세지 않는다 */
+ if(Object.hasOwn(INDEXES,ticker)){
+  const b=await indexBars(env,ticker,s.as_of); if(!b) return fail(404,"지수 자료가 아직 없음",env);
+  if(q.get("format")==="csv") return text(csv(b.cols[k],b[k]),env);
+  return json({ok:true,round:s.round,as_of:s.as_of,frozen:s.frozen,ticker,name:INDEXES[ticker],market:"INDEX",timeframe:name,count:b[k].length,cols:b.cols[k],rows:b[k],in_progress:k==="w"?b.week_in_progress:k==="m"?b.month_in_progress:null,adjusted:[]},200,env);
+ }
  const t=await env.DB.prepare("SELECT ticker,name,market FROM universe_tickers WHERE ticker=? AND market IN ('KOSPI','KOSDAQ')").bind(ticker).first();
  if(!t) return fail(404,"명단 밖 종목: "+ticker.slice(0,20),env);
  const b=await tickerBars(env,ticker,s.as_of,s.events.filter(e=>e.ticker===ticker));
