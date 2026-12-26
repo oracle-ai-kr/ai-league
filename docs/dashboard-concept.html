@@ -68,7 +68,6 @@ document.getElementById('theme').onclick=()=>setTheme(!document.body.classList.c
 
 document.getElementById('theme-light').onclick=()=>setTheme(false);
 document.getElementById('theme-dark').onclick=()=>setTheme(true);
-setTheme(localStorage.getItem('league-theme')==='dark');
 
 const NAMES={muse:"메타 뮤즈",duet:"클로드 듀엣",pickle:"피클",gemini:"구글 제미니",dots:"챗지피티 Dots","dummy-a":"민준","dummy-b":"서연","dummy-c":"지훈","dummy-d":"하은"};
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -238,7 +237,7 @@ async function loadPreview(){const k=sessionStorage.getItem("league-key");
   document.getElementById('preview-raw').textContent=JSON.stringify(body,null,2);
   if(r.status!==200){box.textContent='불러오지 못했습니다. status '+r.status;return}
   const list=body.participants||body.results||body.rankings||[];
-  if(body&&body.visible===false){box.textContent='아직 발표 전이라 서버가 미리보기 데이터를 주지 않습니다. 빌더에게 주최자 미리보기 기능을 요청해야 합니다.';return}
+  if(body&&body.visible===false){box.textContent=body.reason==='없는 회차'?'없는 회차입니다.':'아직 보여 줄 내용이 없습니다. ('+(body.reason||'')+')';return}
   if(!Array.isArray(list)||!list.length){box.textContent='표로 바꿀 참가자 항목을 찾지 못했습니다. 아래 원본 데이터를 확인해 주세요.';return}
   const KIND={limit_buy:'지정가 매수',stop:'손절',target:'목표가'};
   const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
